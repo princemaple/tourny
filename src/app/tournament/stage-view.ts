@@ -1,7 +1,7 @@
 import {Component, computed, inject, input} from '@angular/core';
 
 import {isComplete} from '../../../shared/results';
-import {placing} from '../../../shared/standings';
+import {groupSize, placing} from '../../../shared/standings';
 import type {Group, Match, Stage} from '../../../shared/types';
 import {Api} from '../api';
 import {plural, STAGE_TYPES} from '../format';
@@ -47,11 +47,14 @@ type GroupView = {group: Group; matches: Match[]; rounds: Match[][]; through: st
     </div>
 
     @if (store.canEdit()) {
-      <details class="border-line border-y py-3" [open]="!stage().matches.length">
+      <details class="border-line border-y py-3" [open]="!stage().matches.length || !!outdated()">
         <summary class="font-sign text-xl font-semibold">Groups and seeding</summary>
         <div class="mt-4 flex flex-col gap-4">
           @if (!stage().groups.length) {
             <p class="note">{{ fillHint() }} Add groups first if you want more than one.</p>
+          }
+          @if (outdated(); as text) {
+            <p class="text-fault font-medium" role="status">{{ text }}</p>
           }
           <tn-groups-editor [stage]="stage()" [isFirst]="!previous()" />
           <div class="flex flex-wrap gap-2">
@@ -142,9 +145,7 @@ export class StageView {
   );
   protected readonly previous = computed(() => this.store.tournament()!.stages[this.#index() - 1]);
   protected readonly next = computed(() => this.store.tournament()!.stages[this.#index() + 1]);
-  protected readonly hasMembers = computed(() =>
-    this.stage().groups.some(g => g.participantIds.length),
-  );
+  protected readonly hasMembers = computed(() => this.stage().groups.some(g => groupSize(g) > 0));
 
   protected readonly summary = computed(() => {
     const s = this.stage();
@@ -155,8 +156,21 @@ export class StageView {
   protected readonly fillHint = computed(() => {
     const previous = this.previous();
     return previous
-      ? `Once ${previous.name} is finished, fill this stage with everyone who goes through.`
+      ? `Fill this stage with the places that go through from ${previous.name}. You can draw and schedule it now, and the names appear as ${previous.name} is played.`
       : 'Fill this stage with your participants, in their seeding order.';
+  });
+
+  /** The stage before was rearranged after this one was filled. */
+  protected readonly outdated = computed(() => {
+    const {extra} = this.store.placeChanges(this.stage());
+    if (!extra.length) return null;
+    const list = new Intl.ListFormat('en').format(
+      new Set(extra.map(p => this.store.place(p).origin)),
+    );
+    const source = this.previous()
+      ? `Fill from ${this.previous()!.name}`
+      : 'Fill with all participants';
+    return `No longer going through: ${list}. Use “${source}” to update this stage.`;
   });
 
   protected readonly groups = computed((): GroupView[] => {

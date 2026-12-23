@@ -1,5 +1,5 @@
-import {isComplete, outcome} from './results.ts';
-import type {Group, Match, Stage, StageType} from './types.ts';
+import {advance, isComplete, outcome} from './results.ts';
+import type {Group, Match, Place, Stage, StageType} from './types.ts';
 
 export type Standing = {
   participantId: string;
@@ -106,37 +106,63 @@ export function placing(group: Group, matches: Match[], type: StageType): string
     : bracketPlacing(group.participantIds, own, type);
 }
 
-/** Everyone who goes through, best first: all group winners, then all runners-up, and so on. */
-export function qualifiers(stage: Stage): string[] {
-  const perGroup = stage.groups.map(g =>
-    placing(g, stage.matches, stage.type).slice(0, g.winnerCount),
-  );
-  const ranks = Math.max(0, ...perGroup.map(ids => ids.length));
-  return Array.from({length: ranks}, (_, rank) => perGroup.flatMap(ids => ids[rank] ?? [])).flat();
+export const groupSize = (g: Group) => g.places.length || g.participantIds.length;
+
+/**
+ * The places that go through, best first: all group winners, then all runners-up, and so on.
+ * Known as soon as the groups are, long before anyone has played.
+ */
+export function placesThrough(stage: Stage): Place[] {
+  // An empty group is expected to fill up.
+  const count = (g: Group) => Math.min(g.winnerCount, groupSize(g) || Infinity);
+  const ranks = Math.max(0, ...stage.groups.map(count));
+  return Array.from({length: ranks}, (_, i) =>
+    stage.groups.filter(g => i < count(g)).map(g => ({groupId: g.id, rank: i + 1})),
+  ).flat();
 }
 
-/** Why a stage can't hand over its qualifiers yet, or null when it can. */
-export function unfinishedReason(stage: Stage): string | null {
-  if (!stage.groups.some(g => g.participantIds.length)) return `${stage.name} has no participants.`;
-  if (!stage.matches.length) return `${stage.name} has no matches yet.`;
-  if (!isComplete(stage.matches, stage.type)) return `${stage.name} still has matches to play.`;
-  return null;
+export const samePlace = (a: Place, b: Place) => a.groupId === b.groupId && a.rank === b.rank;
+
+export type Settled = {
+  stages: Stage[];
+  /** Who finished where, best first, for every group that is finished. */
+  finished: Map<string, string[]>;
+};
+
+/** Carries results through the tournament: along each bracket, and from stage to stage. */
+export function settle(stages: Stage[]): Settled {
+  const finished = new Map<string, string[]>();
+  const whoTook = (p: Place) => finished.get(p.groupId)?.[p.rank - 1] ?? null;
+
+  const settled = stages.map(s => {
+    const groups = s.groups.map(g =>
+      g.places.length ? {...g, participantIds: g.places.map(whoTook).filter(id => id !== null)} : g,
+    );
+    const {matches} = advance(s.matches, s.type, whoTook);
+    for (const g of groups) {
+      const own = matches.filter(m => m.groupId === g.id);
+      if (own.length && isComplete(own, s.type)) finished.set(g.id, placing(g, own, s.type));
+    }
+    return {...s, groups, matches};
+  });
+  return {stages: settled, finished};
 }
 
 /** The tournament winner, once the last stage has a single group that is finished. */
 export function champion(stages: Stage[]): string | null {
   const last = stages.at(-1);
-  if (!last || last.groups.length !== 1 || unfinishedReason(last)) return null;
+  if (!last || last.groups.length !== 1 || !last.matches.length) return null;
+  if (!isComplete(last.matches, last.type)) return null;
   return placing(last.groups[0], last.matches, last.type)[0] ?? null;
 }
 
 /** Deals seeds into groups back and forth (A B C, C B A), so that groups are evenly matched. */
-export function dealIntoGroups(ids: string[], groupCount: number): string[][] {
-  const groups: string[][] = Array.from({length: groupCount}, () => []);
-  ids.forEach((id, i) => {
+export function dealIntoGroups<T>(seeds: T[], groupCount: number): T[][] {
+  const groups: T[][] = Array.from({length: groupCount}, () => []);
+  seeds.forEach((seed, i) => {
     const lap = Math.floor(i / groupCount);
     const n = i % groupCount;
-    groups[lap % 2 ? groupCount - 1 - n : n].push(id);
+    groups[lap % 2 ? groupCount - 1 - n : n].push(seed);
   });
   return groups;
 }

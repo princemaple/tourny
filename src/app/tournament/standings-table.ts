@@ -33,6 +33,15 @@ import {TournamentStore} from './store';
             }
           </tr>
         }
+        @for (origin of open(); track origin; let i = $index) {
+          <tr class="border-line border-b">
+            <td class="font-sign border-l-6 border-l-transparent py-1.5 pr-2 pl-2 text-lg">
+              {{ rows().length + i + 1 }}
+            </td>
+            <th scope="row" class="text-soft py-1.5 font-medium">{{ origin }}</th>
+            <td [attr.colspan]="columns.length"></td>
+          </tr>
+        }
       </tbody>
     </table>
     <p class="text-soft mt-2 text-sm">
@@ -46,6 +55,14 @@ export class StandingsTable {
   readonly matches = input.required<Match[]>();
   protected readonly store = inject(TournamentStore);
   protected readonly rows = computed(() => standings(this.group().participantIds, this.matches()));
+
+  /** Places whose participant isn't known yet. */
+  protected readonly open = computed(() =>
+    this.group()
+      .places.map(p => this.store.place(p))
+      .filter(p => !p.name)
+      .map(p => p.origin),
+  );
 
   protected readonly columns: {
     label: string;

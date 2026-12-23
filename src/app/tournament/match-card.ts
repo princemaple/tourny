@@ -38,7 +38,9 @@ import {TournamentStore} from './store';
         <span
           class="flex-1 truncate"
           [class.text-fault]="clash()"
-          [title]="clash() ? 'Clashes with another match' : ''"
+          [title]="
+            clash() ? 'Clashes with another match, or starts before it is decided who plays' : ''
+          "
           >{{ when() }}</span
         >
       </div>

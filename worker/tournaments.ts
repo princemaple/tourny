@@ -2,9 +2,9 @@ import {Hono} from 'hono';
 import type {Context} from 'hono';
 
 import {generateMatches} from '../shared/generate.ts';
-import {advance, hasResult, scoreError} from '../shared/results.ts';
-import {dealIntoGroups, qualifiers, unfinishedReason} from '../shared/standings.ts';
-import type {Match, Stage, Tournament} from '../shared/types.ts';
+import {hasResult, scoreError} from '../shared/results.ts';
+import {dealIntoGroups, groupSize, placesThrough, settle} from '../shared/standings.ts';
+import type {Group, Match, Place, Stage, Tournament} from '../shared/types.ts';
 import {requireUser} from './auth.ts';
 import type {App} from './env.ts';
 import {invalid, NeedsConfirmation, notFound} from './errors.ts';
@@ -44,6 +44,37 @@ function confirmLoss(c: Context<App>, matches: Match[], reason: string) {
   }
 }
 
+/**
+ * Saves a change to the stages along with everything that follows from it: `stages` is how they
+ * look after `statements`, before results are carried on. Asks first when that costs results.
+ */
+function commitStages(
+  c: Context<App>,
+  t: Tournament,
+  reason: string,
+  stages: Stage[],
+  statements: D1PreparedStatement[],
+  edited?: Match,
+) {
+  const settled = settle(stages).stages;
+  const before = new Map(t.stages.flatMap(s => s.matches).map(m => [m.id, m]));
+  const after = new Map(settled.flatMap(s => s.matches).map(m => [m.id, m]));
+  const keeps = (m: Match | undefined) => !!m && hasResult(m);
+  confirmLoss(
+    c,
+    [...before.values()].filter(m => m.id !== edited?.id && !keeps(after.get(m.id))),
+    reason,
+  );
+  const updates = settled.flatMap(s => {
+    const changed = s.matches.filter(m => before.has(m.id) && before.get(m.id) !== m);
+    return changed.length ? [store.updateMatches(c.env.DB, s.id, changed)] : [];
+  });
+  return commit(c, t.id, [...statements, ...updates]);
+}
+
+const withStage = (t: Tournament, s: Stage, change: Partial<Stage>) =>
+  t.stages.map(old => (old.id === s.id ? {...old, ...change} : old));
+
 const body = async (c: Context<App>) => check.object(await c.req.json());
 
 export const tournaments = new Hono<App>()
@@ -68,16 +99,14 @@ export const tournaments = new Hono<App>()
     const ids = input.stages.map(s => s.id).filter(Boolean);
     if (new Set(ids).size !== ids.length) throw invalid('A stage is listed twice.');
 
-    const removed = t.stages.filter(s => !ids.includes(s.id));
     const retyped = t.stages.filter(s =>
       input.stages.some(i => i.id === s.id && i.type !== s.type),
     );
-    confirmLoss(
-      c,
-      [...removed, ...retyped].flatMap(s => s.matches),
-      'This change',
-    );
-    return commit(c, t.id, [
+    const stages = input.stages.flatMap(({id, type}) => {
+      const old = t.stages.find(s => s.id === id);
+      return old ? [{...old, type, matches: old.type === type ? old.matches : []}] : [];
+    });
+    return commitStages(c, t, 'This change', stages, [
       ...store.saveTournament(c.env.DB, t.id, requireUser(c).id, input),
       store.deleteMatches(
         c.env.DB,
@@ -130,14 +159,23 @@ export const tournaments = new Hono<App>()
   .delete('/:id/participants/:pid', async c => {
     const t = await owned(c);
     const p = find(t.participants, c.req.param('pid'), 'Participant');
-    // Their stages have to be drawn again without them.
-    const affected = t.stages.filter(s => s.groups.some(g => g.participantIds.includes(p.id)));
-    confirmLoss(
-      c,
-      affected.flatMap(s => s.matches),
-      `Removing ${p.name}`,
+    // Stages they were put in have to be drawn again without them. A place they had taken is free.
+    const affected = t.stages.filter(s =>
+      s.groups.some(g => !g.places.length && g.participantIds.includes(p.id)),
     );
-    return commit(c, t.id, [
+    const stages = t.stages.map(s =>
+      affected.includes(s)
+        ? {
+            ...s,
+            matches: [],
+            groups: s.groups.map(g => ({
+              ...g,
+              participantIds: g.participantIds.filter(id => id !== p.id),
+            })),
+          }
+        : s,
+    );
+    return commitStages(c, t, `Removing ${p.name}`, stages, [
       store.deleteMatches(
         c.env.DB,
         affected.map(s => s.id),
@@ -205,14 +243,15 @@ export const tournaments = new Hono<App>()
 
   .delete('/:id/stages/:sid/groups/:gid', async c => {
     const t = await owned(c);
-    const g = find(find(t.stages, c.req.param('sid'), 'Stage').groups, c.req.param('gid'), 'Group');
-    const stage = find(t.stages, c.req.param('sid'), 'Stage');
-    confirmLoss(
-      c,
-      stage.matches.filter(m => m.groupId === g.id),
-      `Removing group ${g.name}`,
-    );
-    return commit(c, t.id, [c.env.DB.prepare('DELETE FROM pool WHERE id = ?').bind(g.id)]);
+    const s = find(t.stages, c.req.param('sid'), 'Stage');
+    const g = find(s.groups, c.req.param('gid'), 'Group');
+    const stages = withStage(t, s, {
+      groups: s.groups.filter(other => other !== g),
+      matches: s.matches.filter(m => m.groupId !== g.id),
+    });
+    return commitStages(c, t, `Removing group ${g.name}`, stages, [
+      c.env.DB.prepare('DELETE FROM pool WHERE id = ?').bind(g.id),
+    ]);
   })
 
   /** Sets who is in which group, and their seeding. */
@@ -220,6 +259,7 @@ export const tournaments = new Hono<App>()
     const t = await owned(c);
     const s = find(t.stages, c.req.param('sid'), 'Stage');
     const known = new Set(t.participants.map(p => p.id));
+    const before = t.stages[t.stages.indexOf(s) - 1];
     const groups = check.list((await body(c))['groups'], 'Groups', MAX_GROUPS).map(v => {
       const g = check.object(v, 'Group');
       return {
@@ -229,8 +269,17 @@ export const tournaments = new Hono<App>()
           'Participants',
           MAX_PARTICIPANTS,
         ) as string[],
+        places: check.places(g['places'], MAX_PARTICIPANTS),
       };
     });
+    if (groups.some(g => g.participantIds.length && g.places.length)) {
+      throw invalid('A group holds either participants or places. Fill this stage again.');
+    }
+    const places = groups.flatMap(g => g.places);
+    for (const p of places) find(before?.groups ?? [], p.groupId, 'Group');
+    if (new Set(places.map(p => `${p.groupId} ${p.rank}`)).size !== places.length) {
+      throw invalid('A place is used twice.');
+    }
     const all = groups.flatMap(g => g.participantIds);
     if (!all.every(id => known.has(id))) throw notFound('Participant');
     if (new Set(all).size !== all.length) throw invalid('A participant is in two groups.');
@@ -242,11 +291,18 @@ export const tournaments = new Hono<App>()
     const t = await owned(c);
     const s = find(t.stages, c.req.param('sid'), 'Stage');
     const previous = t.stages[t.stages.indexOf(s) - 1];
-    const reason = previous && unfinishedReason(previous);
-    if (reason) throw invalid(reason);
-
-    const ids = previous ? qualifiers(previous) : t.participants.map(p => p.id);
-    if (!ids.length) throw invalid('Add participants to the tournament first.');
+    if (previous && !previous.groups.length) {
+      throw invalid(`Add groups to ${previous.name} first.`);
+    }
+    if (!previous && !t.participants.length) {
+      throw invalid('Add participants to the tournament first.');
+    }
+    const places = previous ? placesThrough(previous) : [];
+    if (places.length > MAX_PARTICIPANTS) {
+      throw invalid(
+        `${places.length} go through from ${previous!.name}. A stage can have ${MAX_PARTICIPANTS} at most.`,
+      );
+    }
 
     const setup: D1PreparedStatement[] = [];
     let groupIds = s.groups.map(g => g.id);
@@ -254,12 +310,14 @@ export const tournaments = new Hono<App>()
       groupIds = [crypto.randomUUID()];
       setup.push(store.insertGroup(c.env.DB, s, groupIds[0]));
     }
-    const dealt = dealIntoGroups(ids, groupIds.length);
+    // Places rather than names, so that a stage can be drawn before the one that feeds it is over.
+    const dealtPlaces = dealIntoGroups<Place>(places, groupIds.length);
+    const dealt = dealIntoGroups(previous ? [] : t.participants.map(p => p.id), groupIds.length);
     return assign(
       c,
       t,
       s,
-      groupIds.map((id, i) => ({id, participantIds: dealt[i]})),
+      groupIds.map((id, i) => ({id, participantIds: dealt[i], places: dealtPlaces[i]})),
       setup,
     );
   })
@@ -267,7 +325,7 @@ export const tournaments = new Hono<App>()
   .post('/:id/stages/:sid/matches', async c => {
     const t = await owned(c);
     const s = find(t.stages, c.req.param('sid'), 'Stage');
-    const small = s.groups.find(g => g.participantIds.length < 2);
+    const small = s.groups.find(g => groupSize(g) < 2);
     if (!s.groups.length) throw invalid('Add a group with participants first.');
     if (small) throw invalid(`Group ${small.name} needs at least two participants.`);
 
@@ -277,18 +335,19 @@ export const tournaments = new Hono<App>()
         `That makes ${matches.length} matches. Split the participants into more groups.`,
       );
     }
-    confirmLoss(c, s.matches, 'Drawing the matches again');
-    return commit(c, t.id, [
+    const stages = settle(withStage(t, s, {matches})).stages;
+    return commitStages(c, t, 'Drawing the matches again', stages, [
       store.deleteMatches(c.env.DB, [s.id]),
-      store.insertMatches(c.env.DB, s.id, matches),
+      store.insertMatches(c.env.DB, s.id, find(stages, s.id, 'Stage').matches),
     ]);
   })
 
   .delete('/:id/stages/:sid/matches', async c => {
     const t = await owned(c);
     const s = find(t.stages, c.req.param('sid'), 'Stage');
-    confirmLoss(c, s.matches, 'Clearing the matches');
-    return commit(c, t.id, [store.deleteMatches(c.env.DB, [s.id])]);
+    return commitStages(c, t, 'Clearing the matches', withStage(t, s, {matches: []}), [
+      store.deleteMatches(c.env.DB, [s.id]),
+    ]);
   })
 
   .put('/:id/stages/:sid/schedule', async c => {
@@ -323,34 +382,35 @@ export const tournaments = new Hono<App>()
     const problem = scoreError(after, s.type);
     if (problem) throw invalid(problem);
 
-    const {matches, dropped} = advance(
-      s.matches.map(m => (m === before ? after : m)),
-      s.type,
+    const matches = s.matches.map(m => (m === before ? after : m));
+    return commitStages(
+      c,
+      t,
+      'This changes who plays the next matches and',
+      withStage(t, s, {matches}),
+      [],
+      before,
     );
-    confirmLoss(c, dropped, 'This changes who plays the next matches and');
-    return commit(c, t.id, [
-      store.updateMatches(
-        c.env.DB,
-        s.id,
-        matches.filter((m, i) => m !== s.matches[i]),
-      ),
-    ]);
   });
 
 async function assign(
   c: Context<App>,
   t: Tournament,
   s: Stage,
-  groups: {id: string; participantIds: string[]}[],
+  groups: store.Members[],
   setup: D1PreparedStatement[] = [],
 ) {
-  const next = new Map(groups.map(g => [g.id, g.participantIds.join()]));
-  const unchanged =
-    !setup.length && s.groups.every(g => (next.get(g.id) ?? '') === g.participantIds.join());
-  if (unchanged) return commit(c, t.id, []);
+  const seeds = (g: Pick<Group, 'participantIds' | 'places'>) =>
+    g.places.length ? g.places.map(p => `${p.groupId} ${p.rank}`).join() : g.participantIds.join();
+  const next = new Map(groups.map(g => [g.id, g]));
+  const blank = {participantIds: [], places: []};
+  const members = s.groups.map(g => ({...g, ...(next.get(g.id) ?? blank)}));
+  if (!setup.length && members.every((g, i) => seeds(g) === seeds(s.groups[i]))) {
+    return commit(c, t.id, []);
+  }
 
-  confirmLoss(c, s.matches, 'Changing the groups');
-  return commit(c, t.id, [
+  const stages = withStage(t, s, {groups: members, matches: []});
+  return commitStages(c, t, 'Changing the groups', stages, [
     ...setup,
     store.deleteMatches(c.env.DB, [s.id]),
     ...store.setMembers(c.env.DB, s.id, groups),

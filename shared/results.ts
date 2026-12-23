@@ -1,4 +1,4 @@
-import type {Feed, Match, Side, StageType} from './types.ts';
+import type {Feed, Match, Place, Side, StageType} from './types.ts';
 
 export type Outcome = {
   state: 'waiting' | 'ready' | 'live' | 'done' | 'skipped';
@@ -61,13 +61,19 @@ export function scoreError(m: Scored, type: StageType): string | null {
 
 /**
  * Moves winners and losers along the bracket. A result is dropped when the participants it was
- * recorded for are no longer the ones playing that match.
+ * recorded for are no longer the ones playing that match. `whoTook` answers for places in earlier
+ * stages.
  */
-export function advance(matches: Match[], type: StageType): {matches: Match[]; dropped: Match[]} {
+export function advance(
+  matches: Match[],
+  type: StageType,
+  whoTook: (place: Place) => string | null = () => null,
+): {matches: Match[]; dropped: Match[]} {
   const byId = new Map<string, Match>();
   const dropped: Match[] = [];
 
   const take = (feed: Feed): string | null => {
+    if (!('matchId' in feed)) return whoTook(feed);
     const source = byId.get(feed.matchId);
     const winner = source && outcome(source, type).winner;
     return winner ? source[feed.take === 'winner' ? winner : other(winner)] : null;
@@ -89,9 +95,12 @@ export function advance(matches: Match[], type: StageType): {matches: Match[]; d
   return {matches: matches.map(m => byId.get(m.id)!), dropped};
 }
 
+const firstFinal = (m: Match, byId: Map<string, Match>) =>
+  m.leftFeed && 'matchId' in m.leftFeed ? byId.get(m.leftFeed.matchId) : undefined;
+
 /** The deciding grand final is on only if the upper-bracket winner (left) lost the first one. */
 export function isNeeded(m: Match, byId: Map<string, Match>, type: StageType): boolean {
-  const first = m.leftFeed && byId.get(m.leftFeed.matchId);
+  const first = firstFinal(m, byId);
   return !!first && outcome(first, type).winner === 'right';
 }
 
@@ -99,7 +108,7 @@ export function isNeeded(m: Match, byId: Map<string, Match>, type: StageType): b
 export function matchState(m: Match, byId: Map<string, Match>, type: StageType): Outcome {
   const result = outcome(m, type);
   if (m.ifNeeded && result.state === 'waiting') {
-    const first = byId.get(m.leftFeed!.matchId);
+    const first = firstFinal(m, byId);
     if (first && outcome(first, type).winner === 'left') return {...result, state: 'skipped'};
   }
   return result;

@@ -1,8 +1,10 @@
 import {computed, inject, Injectable, signal} from '@angular/core';
 
 import {clashes} from '../../../shared/schedule';
-import type {Feed, Match, Side, Tournament} from '../../../shared/types';
+import {placesThrough, samePlace, settle} from '../../../shared/standings';
+import type {Match, Place, Side, Stage, Tournament} from '../../../shared/types';
 import {Api} from '../api';
+import {ordinal} from '../format';
 
 /** The tournament on screen. Provided per page. */
 @Injectable()
@@ -17,6 +19,7 @@ export class TournamentStore {
   readonly venues = computed(() => new Map(this.tournament()?.venues.map(v => [v.id, v.name])));
   readonly matches = computed(() => this.tournament()?.stages.flatMap(s => s.matches) ?? []);
   readonly clashes = computed(() => clashes(this.matches()));
+  readonly #finished = computed(() => settle(this.tournament()?.stages ?? []).finished);
   readonly canEdit = computed(() => this.tournament()?.isOwner ?? false);
 
   async load(id: string) {
@@ -37,11 +40,36 @@ export class TournamentStore {
     return !!next;
   }
 
+  /** Where a place comes from, such as "1st in Group A", and who took it once that is known. */
+  place(p: Place): {origin: string; name: string | undefined} {
+    const from = this.tournament()!.stages.find(s => s.groups.some(g => g.id === p.groupId));
+    const group = from?.groups.find(g => g.id === p.groupId);
+    if (!from || !group) return {origin: 'A place that is gone', name: undefined};
+    const where = from.groups.length > 1 ? `Group ${group.name}` : from.name;
+    const id = this.#finished().get(p.groupId)?.[p.rank - 1];
+    return {origin: `${ordinal(p.rank)} in ${where}`, name: id && this.names().get(id)};
+  }
+
+  /** How the places used in a stage differ from those that go through from the stage before. */
+  placeChanges(stage: Stage): {missing: Place[]; extra: Place[]} {
+    const stages = this.tournament()!.stages;
+    const previous = stages[stages.findIndex(s => s.id === stage.id) - 1];
+    const direct = stage.groups.some(g => !g.places.length && g.participantIds.length);
+    if (!stage.groups.length || (previous && direct)) return {missing: [], extra: []};
+    const used = stage.groups.flatMap(g => g.places);
+    const through = previous ? placesThrough(previous) : [];
+    return {
+      missing: through.filter(p => !used.some(u => samePlace(u, p))),
+      extra: used.filter(u => !through.some(p => samePlace(u, p))),
+    };
+  }
+
   /** The participant in a slot, or where they will come from. */
   slot(m: Match, side: Side, siblings: Match[]): {name: string; known: boolean} {
     const id = m[side];
     if (id) return {name: this.names().get(id) ?? 'Unknown', known: true};
-    const feed: Feed | null = side === 'left' ? m.leftFeed : m.rightFeed;
+    const feed = side === 'left' ? m.leftFeed : m.rightFeed;
+    if (feed && !('matchId' in feed)) return {name: this.place(feed).origin, known: false};
     const source = feed && siblings.find(s => s.id === feed.matchId);
     if (!source) return {name: 'To be decided', known: false};
     return {name: `${feed.take === 'winner' ? 'Winner' : 'Loser'} of ${source.seq}`, known: false};

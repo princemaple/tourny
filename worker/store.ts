@@ -1,4 +1,6 @@
+import {settle} from '../shared/standings.ts';
 import type {
+  Group,
   Match,
   Stage,
   StageInput,
@@ -35,7 +37,7 @@ export async function loadTournament(
   const isOwner = !!t && t['user_id'] === userId;
   if (!t || (!isOwner && !t['is_public'])) throw notFound('Tournament');
 
-  return {
+  const loaded: Tournament = {
     id: t['id'],
     name: t['name'],
     description: t['description'],
@@ -66,10 +68,14 @@ export async function loadTournament(
           participantIds: members.results
             .filter(m => m['pool_id'] === p['id'])
             .map(m => m['participant_id']),
+          places: JSON.parse(p['places']),
         })),
       matches: matches.results.filter(m => m['stage_id'] === s['id']).map(toMatch),
     })),
   };
+  // Who has taken the places of a group is worked out, not stored.
+  const {stages: settled} = settle(loaded.stages);
+  return {...loaded, stages: loaded.stages.map((s, i) => ({...s, groups: settled[i].groups}))};
 }
 
 const toMatch = (m: Row): Match => ({
@@ -202,12 +208,12 @@ export const deleteMatches = (db: D1Database, stageIds: string[]) =>
     .prepare('DELETE FROM match WHERE stage_id IN (SELECT value FROM json_each(?1))')
     .bind(JSON.stringify(stageIds));
 
-export function setMembers(
-  db: D1Database,
-  stageId: string,
-  groups: {id: string; participantIds: string[]}[],
-) {
-  const rows = groups.flatMap(g => g.participantIds.map((p, seq) => ({g: g.id, p, seq})));
+export type Members = Pick<Group, 'id' | 'participantIds' | 'places'>;
+
+export function setMembers(db: D1Database, stageId: string, groups: Members[]) {
+  const rows = groups.flatMap(g =>
+    g.places.length ? [] : g.participantIds.map((p, seq) => ({g: g.id, p, seq})),
+  );
   return [
     db
       .prepare(
@@ -220,6 +226,13 @@ export function setMembers(
          SELECT value ->> 'g', value ->> 'p', value ->> 'seq' FROM json_each(?1)`,
       )
       .bind(JSON.stringify(rows)),
+    db
+      .prepare(
+        `UPDATE pool SET places = coalesce(
+           (SELECT j.value -> 'places' FROM json_each(?2) j WHERE j.value ->> 'id' = pool.id), '[]')
+         WHERE stage_id = ?1`,
+      )
+      .bind(stageId, JSON.stringify(groups.map(({id, places}) => ({id, places})))),
   ];
 }
 

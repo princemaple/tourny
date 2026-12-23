@@ -179,7 +179,6 @@ describe('tournament', () => {
     t = await c.ok('POST', `${groups}/matches`);
     expect(t.stages[0].matches).toHaveLength(12);
 
-    expect((await c.fails(400, 'POST', `${finals}/fill`)).error).toMatch(/still has matches/);
     t = await playStage(c, t, 0);
     await c.ok('POST', `${finals}/fill`);
     t = await c.ok('POST', `${finals}/matches`);
@@ -190,6 +189,72 @@ describe('tournament', () => {
     expect(t.stages[1].matches.at(-1)).toMatchObject({ifNeeded: true, left: null});
     const [summary] = await c.ok<any[]>('GET', '/tournaments');
     expect(summary).toMatchObject({participantCount: 8, matchCount: 18, playedCount: 18});
+  });
+
+  it('draws and schedules the finals before the groups are played', async () => {
+    let {c, t, base} = await setUp(8);
+    const [groups, finals] = t.stages.map(s => `${base}/stages/${s.id}`);
+    expect((await c.fails(400, 'POST', `${finals}/fill`)).error).toMatch(/Add groups to Groups/);
+    for (let i = 0; i < 2; i++) await c.ok('POST', `${groups}/groups`);
+    await c.ok('POST', `${groups}/fill`);
+    await c.ok('POST', `${groups}/matches`);
+    t = await c.ok('POST', `${finals}/fill`);
+    const [a, b] = t.stages[0].groups;
+    expect(t.stages[1].groups[0]).toMatchObject({
+      participantIds: [],
+      places: [a, b, a, b].map((g, i) => ({groupId: g.id, rank: i < 2 ? 1 : 2})),
+    });
+    t = await c.ok('POST', `${finals}/matches`);
+    expect(t.stages[1].matches).toHaveLength(7);
+    const first = () => t.stages[1].matches[0];
+    expect(first()).toMatchObject({left: null, leftFeed: {groupId: a.id, rank: 1}});
+    await c.fails(400, 'PUT', `${base}/matches/${first().id}`, {forfeit: 'left'});
+    const time = {startAt: '2026-10-04T09:00', endAt: '2026-10-04T10:00'};
+    await c.ok('PUT', `${base}/matches/${first().id}`, time);
+
+    // Names arrive with the results, and the times stay.
+    t = await playStage(c, t, 0);
+    expect(t.stages[1].groups[0].participantIds).toHaveLength(4);
+    expect(first()).toMatchObject({...time, left: expect.any(String), right: expect.any(String)});
+    t = await playStage(c, t, 1);
+    expect(first().games).toHaveLength(2);
+
+    // A correction that changes who goes through asks first, then reaches the finals.
+    const winner = first().left!;
+    const decisive = t.stages[0].matches.filter(m => [m.left, m.right].includes(winner));
+    const lose = (m: Match) => ({forfeit: m.left === winner ? 'left' : 'right'});
+    let asked = 0;
+    for (const m of decisive) {
+      const res = await c.raw('PUT', `${base}/matches/${m.id}`, lose(m));
+      asked += +(res.status === 409);
+      t = await c.ok('PUT', `${base}/matches/${m.id}?force=1`, lose(m));
+    }
+    expect(asked).toBeGreaterThan(0);
+    expect(first()).toMatchObject({...time, games: []});
+    expect(t.stages[1].groups[0].participantIds).not.toContain(winner);
+
+    // Taking a group away leaves its places open, but keeps the draw.
+    t = await c.ok('DELETE', `${groups}/groups/${a.id}?force=1`);
+    expect(t.stages[1].matches).toHaveLength(7);
+    expect(first()).toMatchObject({...time, left: null});
+  });
+
+  it('checks places when groups are arranged by hand', async () => {
+    let {c, t, base} = await setUp(4);
+    const [first, second] = t.stages.map(s => `${base}/stages/${s.id}`);
+    await c.ok('POST', `${first}/fill`);
+    t = await c.ok('POST', `${second}/fill`);
+    const [from] = t.stages[0].groups;
+    const [to] = t.stages[1].groups;
+    const put = (places: unknown, participantIds: string[] = []) =>
+      [`${second}/members`, {groups: [{id: to.id, participantIds, places}]}] as const;
+    const swapped = [2, 1].map(rank => ({groupId: from.id, rank}));
+    t = await c.ok('PUT', ...put(swapped));
+    expect(t.stages[1].groups[0].places).toEqual(swapped);
+    await c.fails(400, 'PUT', ...put([swapped[0], swapped[0]]));
+    await c.fails(400, 'PUT', ...put([{groupId: from.id, rank: 0}]));
+    await c.fails(404, 'PUT', ...put([{groupId: to.id, rank: 1}]));
+    await c.fails(400, 'PUT', ...put(swapped, [t.participants[0].id]));
   });
 
   it('asks before deleting results, and does it when forced', async () => {

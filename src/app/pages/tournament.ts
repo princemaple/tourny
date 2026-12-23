@@ -2,6 +2,7 @@ import {Component, computed, DestroyRef, effect, inject, input} from '@angular/c
 import {Title} from '@angular/platform-browser';
 import {RouterLink} from '@angular/router';
 
+import {isComplete} from '../../../shared/results';
 import {champion} from '../../../shared/standings';
 import {formatDates} from '../format';
 import {CalendarView} from '../tournament/calendar-view';
@@ -121,7 +122,8 @@ export class TournamentPage {
     const tab = this.tab();
     if (this.tabs().some(t => t.id === tab)) return tab!;
     const drawn = this.store.tournament()!.stages.filter(s => s.matches.length);
-    return drawn.at(-1)?.id ?? 'participants';
+    const playing = drawn.find(s => !isComplete(s.matches, s.type)) ?? drawn.at(-1);
+    return playing?.id ?? 'participants';
   });
   protected readonly stage = computed(() =>
     this.store.tournament()!.stages.find(s => s.id === this.current()),
