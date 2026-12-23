@@ -49,7 +49,8 @@ import {formatDates, plural} from '../format';
         } @empty {
           <li class="py-10">
             Nothing here yet. <a class="link" routerLink="/tournaments/new">Create a tournament</a>
-            to add participants and draw the first matches.
+            to add participants and draw the first matches, or read the
+            <a class="link" routerLink="/guide">guide</a> first.
           </li>
         }
       </ul>

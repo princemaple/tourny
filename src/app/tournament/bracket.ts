@@ -132,7 +132,12 @@ export class Bracket {
       {text: double ? 'Upper bracket' : '', x: pad, y: pad - 8},
       {text: lower.length ? 'Lower bracket' : '', x: pad, y: lowerTop - 8},
       {
-        text: double ? 'Grand final' : 'Final',
+        // A single match is only a final if it isn't one of many.
+        text: double
+          ? 'Grand final'
+          : rounds > 1 || this.stage().groups.length === 1
+            ? 'Final'
+            : '',
         x: double ? x(lastColumn + 1) : x(rounds - 1),
         y: pad - 8,
       },

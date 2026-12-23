@@ -39,7 +39,7 @@ type GroupView = {group: Group; matches: Match[]; rounds: Match[][]; through: st
             </button>
           }
         }
-        @if (stage().matches.length) {
+        @if (exports() && stage().matches.length) {
           <button type="button" class="btn" (click)="copy()">Copy for spreadsheet</button>
           <button type="button" class="btn" (click)="csv()">Download CSV</button>
         }
@@ -95,46 +95,55 @@ type GroupView = {group: Group; matches: Match[]; rounds: Match[][]; through: st
       <p class="note">The matches for this stage haven't been drawn yet.</p>
     }
 
-    @for (g of groups(); track g.group.id) {
-      <section class="flex flex-col gap-4">
-        @if (groups().length > 1) {
-          <h3 class="text-2xl">Group {{ g.group.name }}</h3>
-        }
-        @if (g.through; as ids) {
-          <p class="text-lg">
-            <span class="border-ball border-l-6 pl-2 font-semibold">{{ nameList(ids) }}</span>
-            {{
-              next()
-                ? ids.length === 1
-                  ? 'goes through'
-                  : 'go through'
-                : ids.length === 1
-                  ? 'wins'
-                  : 'finish on top'
-            }}
-          </p>
-        }
-        @if (stage().type === 'round_robin') {
-          <tn-standings-table class="max-w-4xl" [group]="g.group" [matches]="g.matches" />
-          <div class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-4 gap-y-6">
-            @for (round of g.rounds; track $index) {
-              <section class="flex flex-col gap-2">
-                <h4 class="font-medium">Round {{ $index + 1 }}</h4>
-                @for (m of round; track m.id) {
-                  <tn-match-card [match]="m" [stage]="stage()" />
-                }
-              </section>
-            }
-          </div>
-        } @else {
-          <tn-bracket [stage]="stage()" [matches]="g.matches" />
-        }
-      </section>
-    }
+    <div
+      [class]="
+        pairs()
+          ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,20.5rem),1fr))] gap-6'
+          : 'flex flex-col gap-8'
+      "
+    >
+      @for (g of groups(); track g.group.id) {
+        <section class="flex flex-col gap-4">
+          @if (groups().length > 1) {
+            <h3 class="text-2xl">Group {{ g.group.name }}</h3>
+          }
+          @if (g.through; as ids) {
+            <p class="text-lg">
+              <span class="border-ball border-l-6 pl-2 font-semibold">{{ nameList(ids) }}</span>
+              {{
+                next()
+                  ? ids.length === 1
+                    ? 'goes through'
+                    : 'go through'
+                  : ids.length === 1
+                    ? 'wins'
+                    : 'finish on top'
+              }}
+            </p>
+          }
+          @if (stage().type === 'round_robin') {
+            <tn-standings-table class="max-w-4xl" [group]="g.group" [matches]="g.matches" />
+            <div class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-4 gap-y-6">
+              @for (round of g.rounds; track $index) {
+                <section class="flex flex-col gap-2">
+                  <h4 class="font-medium">Round {{ $index + 1 }}</h4>
+                  @for (m of round; track m.id) {
+                    <tn-match-card [match]="m" [stage]="stage()" />
+                  }
+                </section>
+              }
+            </div>
+          } @else {
+            <tn-bracket [stage]="stage()" [matches]="g.matches" />
+          }
+        </section>
+      }
+    </div>
   `,
 })
 export class StageView {
   readonly stage = input.required<Stage>();
+  readonly exports = input(true);
   protected readonly store = inject(TournamentStore);
   protected readonly api = inject(Api);
   readonly #dialogs = inject(Dialogs);
@@ -158,6 +167,12 @@ export class StageView {
     return previous
       ? `Fill this stage with the places that go through from ${previous.name}. You can draw and schedule it now, and the names appear as ${previous.name} is played.`
       : 'Fill this stage with your participants, in their seeding order.';
+  });
+
+  /** Knockouts of one match each, which fit side by side. */
+  protected readonly pairs = computed(() => {
+    const {type, groups} = this.stage();
+    return type === 'elimination' && groups.length > 1 && groups.every(g => groupSize(g) <= 2);
   });
 
   /** The stage before was rearranged after this one was filled. */

@@ -18,6 +18,12 @@ import {Toasts} from './ui/toasts';
           <span role="status" class="text-sm text-white/80">Saving…</span>
         }
         <span class="flex-1"></span>
+        <a
+          routerLink="/guide"
+          class="inline-flex min-h-10 items-center px-2 font-medium underline underline-offset-3 focus-visible:outline-white"
+        >
+          Guide
+        </a>
         @if (session.user(); as user) {
           <span class="hidden truncate text-sm sm:block">{{ user.email }}</span>
           <button

@@ -19,6 +19,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/dashboard').then(m => m.Dashboard),
   },
   {
+    path: 'guide',
+    title: 'Guide',
+    loadComponent: () => import('./pages/guide').then(m => m.Guide),
+  },
+  {
     path: 'login',
     title: 'Sign in',
     loadComponent: () => import('./pages/login').then(m => m.Login),

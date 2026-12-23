@@ -10,7 +10,7 @@ One Cloudflare Worker serves everything: an Angular app as static assets, and a 
 | `shared/`     | The rules: drawing matches, results and advancement, standings, scheduling. Used by both sides |
 | `worker/`     | API, sign-in, database access                                                                  |
 | `migrations/` | D1 schema                                                                                      |
-| `src/`        | Angular app                                                                                    |
+| `src/`        | Angular app. The guide at `/guide` is `src/app/pages/guide.ts`                                 |
 
 ## Develop
 
