@@ -1,0 +1,118 @@
+export type StageType = 'round_robin' | 'elimination' | 'upper_lower';
+export type Bracket = 'main' | 'upper' | 'lower' | 'final';
+export type Side = 'left' | 'right';
+
+export type Game = {left: number; right: number};
+
+/** Where a match slot gets its participant from once the source match is decided. */
+export type Feed = {matchId: string; take: 'winner' | 'loser'};
+
+export type Match = {
+  id: string;
+  groupId: string;
+  bracket: Bracket;
+  /** 1-based round within its bracket. */
+  round: number;
+  /** 0-based vertical position within the round, used to draw the bracket. */
+  position: number;
+  /** 1-based running number within the group. Feeds always point to a lower seq. */
+  seq: number;
+  left: string | null;
+  right: string | null;
+  leftFeed: Feed | null;
+  rightFeed: Feed | null;
+  /** Only played when the lower-bracket finalist wins the first grand final. */
+  ifNeeded: boolean;
+  bestOf: number;
+  games: Game[];
+  /** The side that gave up the match, if it was not played out. */
+  forfeit: Side | null;
+  /** Local wall-clock time at the venue, `YYYY-MM-DDTHH:mm`. */
+  startAt: string | null;
+  endAt: string | null;
+  venueId: string | null;
+};
+
+export type Group = {
+  id: string;
+  name: string;
+  winnerCount: number;
+  /** In seed order. */
+  participantIds: string[];
+};
+
+export type SlotRule = {
+  type: 'include';
+  venueIds: string[];
+  startOn: string;
+  startAt: string;
+  endAt: string | null;
+  /** Minutes per match. */
+  duration: number | null;
+  /** Minutes between matches. */
+  gap: number | null;
+  /** Repeat every X days when set. */
+  repeatDays: number | null;
+  /** Last day of the repetition, inclusive. */
+  endOn: string | null;
+};
+
+export type ExcludeRule = {type: 'exclude'; startOn: string; endOn: string};
+
+export type ScheduleRule = SlotRule | ExcludeRule;
+
+export type Stage = {
+  id: string;
+  name: string;
+  type: StageType;
+  bestOf: number;
+  winnerCount: number;
+  rules: ScheduleRule[];
+  groups: Group[];
+  matches: Match[];
+};
+
+export type Participant = {id: string; name: string};
+export type Venue = {id: string; name: string; description: string};
+
+export type Tournament = {
+  id: string;
+  name: string;
+  description: string;
+  startOn: string | null;
+  endOn: string | null;
+  meta: Record<string, string>;
+  isPublic: boolean;
+  isOwner: boolean;
+  venues: Venue[];
+  participants: Participant[];
+  stages: Stage[];
+};
+
+export type TournamentSummary = Pick<
+  Tournament,
+  'id' | 'name' | 'description' | 'startOn' | 'endOn' | 'isPublic'
+> & {
+  stages: Pick<Stage, 'id' | 'name' | 'type'>[];
+  participantCount: number;
+  matchCount: number;
+  playedCount: number;
+};
+
+export type StageInput = Pick<Stage, 'name' | 'type' | 'bestOf' | 'winnerCount'> & {id?: string};
+
+export type TournamentInput = Pick<
+  Tournament,
+  'name' | 'description' | 'startOn' | 'endOn' | 'meta'
+> & {stages: StageInput[]};
+
+export type MatchInput = Partial<
+  Pick<Match, 'games' | 'forfeit' | 'bestOf' | 'startAt' | 'endAt' | 'venueId'>
+>;
+
+export type ScheduleInput = {
+  rules: ScheduleRule[];
+  slots: Pick<Match, 'id' | 'startAt' | 'endAt' | 'venueId'>[];
+};
+
+export type User = {id: string; email: string};

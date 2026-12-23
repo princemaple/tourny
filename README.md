@@ -1,27 +1,55 @@
 # Tourny
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 14.1.0.
+Run a tournament from the draw to the final: groups, single elimination, or upper and lower
+brackets, with seeding, scheduling, scores, standings, and a page to share.
 
-## Development server
+One Cloudflare Worker serves everything: an Angular app as static assets, and a Hono API on D1.
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+| Folder        | What is in it                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| `shared/`     | The rules: drawing matches, results and advancement, standings, scheduling. Used by both sides |
+| `worker/`     | API, sign-in, database access                                                                  |
+| `migrations/` | D1 schema                                                                                      |
+| `src/`        | Angular app                                                                                    |
 
-## Code scaffolding
+## Develop
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+```sh
+bun install
+bun run db:migrate:local
+bun run start        # app on http://localhost:4200, API on :8787
+```
 
-## Build
+Locally, the sign-in link is shown on the page instead of being emailed.
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+`bun run test` runs the rules and the API (in the Workers runtime, with a real local D1).
+`bun run typecheck`, `bun run lint` and `bun run fmt` do the rest.
 
-## Running unit tests
+## Deploy
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+Once, with the values going into the constants at the top of `cloudflare.config.ts`:
 
-## Running end-to-end tests
+1. `cf d1 create --name tourny`, and put its id in `DATABASE_ID`. Use the same id in the
+   `db:migrate:local` script, so that it matches your local database.
+2. Set `DOMAIN` to serve the app from your own domain. Without it, it runs on `workers.dev`.
+3. Set up at least one way to sign in:
+   - Email: onboard a sending domain in Cloudflare Email Service, and set `EMAIL_FROM`.
+   - GitHub: create an OAuth app with the callback `https://<domain>/api/auth/github/callback`, set
+     `GITHUB_CLIENT_ID`, and deploy with `GITHUB_CLIENT_SECRET` in a file passed to
+     `--secrets-file`.
 
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
+Then, for every release:
 
-## Further help
+```sh
+cf d1 migrations apply <DATABASE_ID>
+bun run deploy
+```
 
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.io/cli) page.
+`cf deploy` runs with `--prebuilt` because its framework detection stops when it finds Angular and
+Vite in one project.
+
+## Good to know
+
+- Match times are wall-clock times at the venue, stored without a time zone.
+- Changes that would delete recorded results answer 409. The app asks, then retries with `?force=1`.
+- Byes never become matches; the participant starts a round later.
