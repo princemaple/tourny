@@ -7,7 +7,7 @@ import * as entrypoint from './worker/index.ts' with {type: 'cf-worker'};
  * The all-zero database only exists locally.
  */
 const DATABASE_ID = '00000000-0000-4000-8000-000000000000';
-const DOMAIN = '';
+const DOMAIN = 'tourny.pochen.me';
 const EMAIL_FROM = '';
 const GITHUB_CLIENT_ID = '';
 
