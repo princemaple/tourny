@@ -11,7 +11,7 @@
     "start:app": "ng serve",
     "build": "ng build && vite build",
     "deploy": "bun run build && cf deploy --prebuilt",
-    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
+    "db:migrate:local": "cf d1 migrations apply 776853e0-2ed2-4c94-96bb-7bf44a08075c --local",
     "test": "vitest run",
     "typecheck": "cf workers types && tsc -p tsconfig.worker.json",
     "lint": "oxlint",

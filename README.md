@@ -29,8 +29,7 @@ Locally, the sign-in link is shown on the page instead of being emailed.
 
 Once, with the values going into the constants at the top of `cloudflare.config.ts`:
 
-1. `cf d1 create --name tourny`, and put its id in `DATABASE_ID`. Use the same id in the
-   `db:migrate:local` script, so that it matches your local database.
+1. `cf d1 create --name tourny`, and put its id in `DATABASE_ID` and in the `db:migrate:local` script.
 2. Set `DOMAIN` to serve the app from your own domain. Without it, it runs on `workers.dev`.
 3. Set up at least one way to sign in:
    - Email: onboard a sending domain in Cloudflare Email Service, and set `EMAIL_FROM`.

@@ -4,9 +4,9 @@ import * as entrypoint from './worker/index.ts' with {type: 'cf-worker'};
 
 /**
  * Fill these in to go live; see "Deploy" in the README. Sign-in methods without a value are hidden.
- * The all-zero database only exists locally.
+ * `cf` and `vite dev` use a local copy of the database unless told otherwise.
  */
-const DATABASE_ID = '00000000-0000-4000-8000-000000000000';
+const DATABASE_ID = '776853e0-2ed2-4c94-96bb-7bf44a08075c';
 const DOMAIN = 'tourny.pochen.me';
 const EMAIL_FROM = '';
 const GITHUB_CLIENT_ID = '';
