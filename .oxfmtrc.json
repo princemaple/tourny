@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "bracketSpacing": false,
+  "singleQuote": true,
+  "arrowParens": "avoid",
+  "printWidth": 100,
+  "trailingComma": "all",
+  "sortTailwindcss": {},
+  "sortImports": {
+    "groups": [["angular"], ["builtin", "external"], ["parent", "sibling", "index"]],
+    "customGroups": [
+      {
+        "groupName": "angular",
+        "elementNamePattern": ["@angular/**"]
+      }
+    ],
+    "newlinesBetween": true
+  }
+}

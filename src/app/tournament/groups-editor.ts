@@ -1,0 +1,172 @@
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragHandle,
+  CdkDropList,
+  CdkDropListGroup,
+} from '@angular/cdk/drag-drop';
+import {Component, computed, inject, input} from '@angular/core';
+
+import type {Group, Stage} from '../../../shared/types';
+import {Dialogs} from '../ui/dialogs';
+import {Icon} from '../ui/icon';
+import {TournamentStore} from './store';
+
+@Component({
+  selector: 'tn-groups-editor',
+  imports: [CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle, Icon],
+  template: `
+    <div cdkDropListGroup class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      @for (g of stage().groups; track g.id) {
+        <section class="border-line flex flex-col border p-3">
+          <header class="mb-2 flex items-center">
+            <div class="flex-1">
+              <h3>Group {{ g.name }}</h3>
+              <p class="text-soft text-sm">
+                {{ g.winnerCount }} of {{ g.participantIds.length }} go through
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn-icon"
+              [attr.aria-label]="'Edit group ' + g.name"
+              (click)="edit(g)"
+            >
+              <tn-icon name="edit" />
+            </button>
+            <button
+              type="button"
+              class="btn-icon"
+              [attr.aria-label]="'Remove group ' + g.name"
+              (click)="store.change('DELETE', path(g))"
+            >
+              <tn-icon name="close" />
+            </button>
+          </header>
+          <ol
+            cdkDropList
+            class="min-h-10 flex-1"
+            [cdkDropListData]="g"
+            (cdkDropListDropped)="drop($event)"
+          >
+            @for (id of g.participantIds; track id; let i = $index) {
+              <li cdkDrag [cdkDragData]="id" class="flex min-h-9 items-center gap-2 bg-white">
+                <span
+                  cdkDragHandle
+                  class="text-soft cursor-move"
+                  title="Drag to change seeding or group"
+                >
+                  <tn-icon name="grip" />
+                </span>
+                <span class="text-soft w-5 text-right text-sm tabular-nums">{{ i + 1 }}</span>
+                <span class="min-w-0 flex-1 truncate">{{ store.names().get(id) }}</span>
+                <select
+                  class="text-soft h-8 max-w-24 rounded-sm text-sm"
+                  [attr.aria-label]="'Move ' + store.names().get(id)"
+                  (change)="moveTo(id, $any($event.target))"
+                >
+                  <option value="">Move…</option>
+                  @if (i > 0) {
+                    <option value="up">Up</option>
+                  }
+                  @for (other of stage().groups; track other.id) {
+                    @if (other.id !== g.id) {
+                      <option [value]="other.id">Group {{ other.name }}</option>
+                    }
+                  }
+                  <option value="out">Take out</option>
+                </select>
+              </li>
+            }
+          </ol>
+        </section>
+      }
+    </div>
+    @if (stage().groups.length && unassigned().length) {
+      <div class="mt-4">
+        <h3>Not in a group</h3>
+        <ul class="mt-2 flex flex-wrap gap-2">
+          @for (p of unassigned(); track p.id) {
+            <li>
+              <select
+                class="input"
+                [attr.aria-label]="'Add ' + p.name + ' to a group'"
+                (change)="moveTo(p.id, $any($event.target))"
+              >
+                <option value="">{{ p.name }}</option>
+                @for (g of stage().groups; track g.id) {
+                  <option [value]="g.id">Add to group {{ g.name }}</option>
+                }
+              </select>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  `,
+})
+export class GroupsEditor {
+  readonly stage = input.required<Stage>();
+  readonly isFirst = input.required<boolean>();
+  protected readonly store = inject(TournamentStore);
+  readonly #dialogs = inject(Dialogs);
+
+  protected readonly unassigned = computed(() => {
+    const placed = new Set(this.stage().groups.flatMap(g => g.participantIds));
+    return this.isFirst()
+      ? this.store.tournament()!.participants.filter(p => !placed.has(p.id))
+      : [];
+  });
+
+  protected readonly path = (g: Group) => `stages/${this.stage().id}/groups/${g.id}`;
+
+  protected drop({
+    previousContainer,
+    container,
+    item,
+    currentIndex,
+  }: CdkDragDrop<Group, Group, string>) {
+    if (
+      previousContainer === container &&
+      container.data.participantIds[currentIndex] === item.data
+    )
+      return;
+    void this.#place(item.data, container.data.id, currentIndex);
+  }
+
+  protected moveTo(id: string, select: HTMLSelectElement) {
+    const target = select.value;
+    select.value = '';
+    const current = this.stage().groups.find(g => g.participantIds.includes(id));
+    if (target === 'up') void this.#place(id, current!.id, current!.participantIds.indexOf(id) - 1);
+    else if (target) void this.#place(id, target === 'out' ? null : target, Infinity);
+  }
+
+  #place(id: string, groupId: string | null, index: number) {
+    const groups = this.stage().groups.map(g => {
+      const participantIds = g.participantIds.filter(p => p !== id);
+      if (g.id === groupId) participantIds.splice(index, 0, id);
+      return {id: g.id, participantIds};
+    });
+    return this.store.change('PUT', `stages/${this.stage().id}/members`, {groups});
+  }
+
+  protected async edit(g: Group) {
+    const input = await this.#dialogs.prompt<Pick<Group, 'name' | 'winnerCount'>>({
+      title: `Edit group ${g.name}`,
+      action: 'Save group',
+      fields: [
+        {name: 'name', label: 'Name', value: g.name},
+        {
+          name: 'winnerCount',
+          label: 'How many go through',
+          type: 'number',
+          value: g.winnerCount,
+          min: 1,
+          max: 256,
+        },
+      ],
+    });
+    if (input) await this.store.change('PUT', this.path(g), input);
+  }
+}

@@ -1,0 +1,101 @@
+@import 'tailwindcss';
+@import '@angular/cdk/overlay-prebuilt.css';
+@import '@fontsource/barlow/latin-400.css';
+@import '@fontsource/barlow/latin-500.css';
+@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/barlow-condensed/latin-600.css';
+
+/* A sports hall: blue hardcourt with painted white lines, green run-off, a yellow ball. */
+@theme {
+  --color-court: #1d5a96;
+  --color-court-deep: #164777;
+  --color-court-wash: #e6eef7;
+  --color-runoff: #2c6e57;
+  --color-ball: #f2d63b;
+  --color-ink: #14263a;
+  --color-soft: #52667a;
+  --color-line: #cdd8e3;
+  --color-fault: #b3261e;
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-sign: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply text-ink min-h-dvh bg-white font-sans text-base;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-sign leading-tight font-semibold text-balance;
+  }
+  h1 {
+    @apply text-4xl sm:text-5xl;
+  }
+  h2 {
+    @apply text-3xl;
+  }
+  h3 {
+    @apply text-xl;
+  }
+  button,
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    @apply outline-court outline-3 outline-offset-2;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply border-line text-court-deep hover:border-court inline-flex min-h-10 items-center justify-center gap-2 rounded-sm border bg-white px-4 py-1.5 font-medium disabled:opacity-50;
+  }
+  .btn-main {
+    @apply border-court bg-court hover:bg-court-deep text-white;
+  }
+  .btn-danger {
+    @apply text-fault hover:border-fault;
+  }
+  .btn-icon {
+    @apply text-soft hover:bg-court-wash hover:text-ink inline-flex size-9 shrink-0 items-center justify-center rounded-sm disabled:opacity-30;
+  }
+  .link {
+    @apply text-court hover:text-court-deep font-medium underline underline-offset-3;
+  }
+  .field {
+    @apply flex min-w-0 flex-col gap-1 text-sm font-medium;
+  }
+  .field small {
+    @apply text-soft font-normal;
+  }
+  .input {
+    @apply border-soft/50 focus:border-court disabled:bg-court-wash disabled:text-soft min-h-10 w-full min-w-0 rounded-sm border bg-white px-3 py-1.5 text-base font-normal;
+  }
+  .note {
+    @apply bg-court-wash text-court-deep max-w-prose rounded-sm px-4 py-3;
+  }
+}
+
+.cdk-overlay-backdrop.dialog-backdrop {
+  background: rgb(20 38 58 / 0.55);
+}
+.cdk-drag-preview {
+  @apply rounded-sm bg-white shadow-lg;
+}
+.cdk-drag-placeholder {
+  opacity: 0.3;
+}
+.cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+  transition: transform 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

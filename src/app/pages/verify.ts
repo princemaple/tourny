@@ -1,0 +1,37 @@
+import {Component, inject, signal} from '@angular/core';
+import {Router, RouterLink} from '@angular/router';
+
+import {Session} from '../session';
+import {takeNextUrl} from './login';
+
+@Component({
+  selector: 'tn-verify',
+  imports: [RouterLink],
+  template: `
+    @if (problem(); as text) {
+      <h1>That link didn't work</h1>
+      <p class="mt-4">{{ text }} <a class="link" routerLink="/login">Get a new sign-in link</a>.</p>
+    } @else {
+      <p role="status">Signing you in…</p>
+    }
+  `,
+})
+export class Verify {
+  readonly #session = inject(Session);
+  readonly #router = inject(Router);
+  protected readonly problem = signal<string | null>(null);
+
+  constructor() {
+    void this.#verify(location.hash.slice(1));
+  }
+
+  async #verify(token: string) {
+    try {
+      await this.#session.ready;
+      await this.#session.verify(token);
+      await this.#router.navigateByUrl(takeNextUrl(), {replaceUrl: true});
+    } catch (e) {
+      this.problem.set((e as Error).message);
+    }
+  }
+}

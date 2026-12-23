@@ -1,0 +1,110 @@
+import {Component, computed, inject, input} from '@angular/core';
+
+import {indexMatches, matchState} from '../../../shared/results';
+import type {Match, Side, Stage} from '../../../shared/types';
+import {formatDay, timeRange} from '../format';
+import {Dialogs} from '../ui/dialogs';
+import {MatchDialog, MatchDialogData} from './match-dialog';
+import {TournamentStore} from './store';
+
+@Component({
+  selector: 'tn-match-card',
+  host: {class: 'block'},
+  template: `
+    <div
+      class="text-ink relative rounded-sm border bg-white"
+      [class]="clash() ? 'border-fault' : 'border-line'"
+    >
+      @for (row of rows(); track row.side) {
+        <div
+          class="flex h-7 items-center gap-2 border-l-6 pr-2 pl-2"
+          [class]="row.won ? 'border-ball' : 'border-transparent'"
+        >
+          <span
+            class="flex-1 truncate"
+            [class.font-semibold]="row.won"
+            [class.text-soft]="!row.known || row.lost"
+            [title]="row.name"
+          >
+            {{ row.name }}
+          </span>
+          <span class="font-sign text-lg tabular-nums" [class.text-soft]="!row.won">{{
+            row.score
+          }}</span>
+        </div>
+      }
+      <div class="border-line text-soft flex h-6 items-center gap-2 border-t px-2 text-xs">
+        <span class="font-semibold">{{ match().seq }}</span>
+        <span
+          class="flex-1 truncate"
+          [class.text-fault]="clash()"
+          [title]="clash() ? 'Clashes with another match' : ''"
+          >{{ when() }}</span
+        >
+      </div>
+      @if (store.canEdit() && state().state !== 'skipped') {
+        <button
+          type="button"
+          class="hover:ring-ball absolute inset-0 rounded-sm hover:ring-3"
+          [attr.aria-label]="
+            'Edit match ' + match().seq + ', ' + rows()[0].name + ' v ' + rows()[1].name
+          "
+          (click)="edit()"
+        ></button>
+      }
+    </div>
+  `,
+})
+export class MatchCard {
+  readonly match = input.required<Match>();
+  readonly stage = input.required<Stage>();
+
+  protected readonly store = inject(TournamentStore);
+  readonly #dialogs = inject(Dialogs);
+
+  readonly #siblings = computed(() =>
+    this.stage().matches.filter(m => m.groupId === this.match().groupId),
+  );
+  protected readonly state = computed(() =>
+    matchState(this.match(), indexMatches(this.#siblings()), this.stage().type),
+  );
+  protected readonly clash = computed(() => this.store.clashes().has(this.match().id));
+
+  protected readonly rows = computed(() => {
+    const m = this.match();
+    const {state, winner, score} = this.state();
+    return (['left', 'right'] as Side[]).map(side => {
+      const won = winner === side;
+      let shown = '';
+      if (m.forfeit) shown = m.forfeit === side ? 'Forfeit' : '';
+      // The points say more than "1–0" when there is only one game.
+      else if (m.games.length) shown = String(m.bestOf === 1 ? m.games[0][side] : score[side]);
+      return {
+        side,
+        ...this.store.slot(m, side, this.#siblings()),
+        won,
+        lost: state === 'done' && !!winner && !won,
+        score: shown,
+      };
+    });
+  });
+
+  protected readonly when = computed(() => {
+    const m = this.match();
+    if (this.state().state === 'skipped') return 'Not needed';
+    const parts = [
+      m.startAt && `${formatDay(m.startAt)}, ${timeRange(m.startAt, m.endAt)}`,
+      m.venueId && this.store.venues().get(m.venueId),
+      m.ifNeeded && 'if needed',
+    ];
+    return parts.filter(Boolean).join(', ');
+  });
+
+  protected edit() {
+    void this.#dialogs.open<void, MatchDialogData>(
+      MatchDialog,
+      {match: this.match(), stage: this.stage(), store: this.store},
+      '34rem',
+    );
+  }
+}
