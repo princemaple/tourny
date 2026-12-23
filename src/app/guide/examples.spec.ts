@@ -5,23 +5,37 @@ import {clashes} from '../../../shared/schedule.ts';
 import {champion} from '../../../shared/standings.ts';
 import {eliminationExample, fullExample, roundRobinExample, upperLowerExample} from './examples.ts';
 
+const names = {
+  league: 'League',
+  cup: 'Cup',
+  second: 'Second',
+  openers: 'Openers',
+  groups: 'Groups',
+  finals: 'Finals',
+  court: (n: number) => `Court ${n}`,
+};
+
 // The guide states these numbers in its text.
 describe('guide examples', () => {
   it('match what the guide says about each format', () => {
     const count = (t: ReturnType<typeof roundRobinExample>) => t.stages[0].matches.length;
-    expect(count(roundRobinExample())).toBe(6);
-    expect(count(eliminationExample())).toBe(5);
-    expect(count(upperLowerExample())).toBe(7);
+    expect(count(roundRobinExample(names))).toBe(6);
+    expect(count(eliminationExample(names))).toBe(5);
+    expect(count(upperLowerExample(names))).toBe(7);
     // Okafor and Reyes start a round later.
-    const first = eliminationExample().stages[0].matches.filter(m => m.round === 1);
+    const first = eliminationExample(names).stages[0].matches.filter(m => m.round === 1);
     expect(first.flatMap(m => [m.left, m.right]).sort()).toEqual(['p3', 'p4', 'p5', 'p6']);
-    for (const t of [roundRobinExample(), eliminationExample(), upperLowerExample()]) {
+    for (const t of [
+      roundRobinExample(names),
+      eliminationExample(names),
+      upperLowerExample(names),
+    ]) {
       expect(champion(t.stages)).not.toBeNull();
     }
   });
 
   it('run the full example from the first draw to a champion', () => {
-    const steps = fullExample();
+    const steps = fullExample(names);
     const [drawn] = steps;
     expect(
       drawn.stages.map(s => s.groups.map(g => g.places.length || g.participantIds.length)),

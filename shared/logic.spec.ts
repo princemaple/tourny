@@ -129,12 +129,12 @@ describe('results', () => {
   it('refuses impossible scores', () => {
     const err = (games: Match['games'], type: StageType = 'elimination') =>
       scoreError({...base, games}, type);
-    expect(err([w, w, l])).toMatch(/already won/);
-    expect(err([w, w, w, w])).toMatch(/at most/);
-    expect(err([w, l, d])).toMatch(/needs a winner/);
+    expect(err([w, w, l])).toEqual({code: 'gamesAfterWin'});
+    expect(err([w, w, w, w])).toEqual({code: 'tooManyGames', params: {max: 3}});
+    expect(err([w, l, d])).toEqual({code: 'needsWinner'});
     expect(err([w, l, d], 'round_robin')).toBeNull();
     expect(err([w, l])).toBeNull();
-    expect(scoreError({...base, left: null, games: [w]}, 'elimination')).toMatch(/waiting/);
+    expect(scoreError({...base, left: null, games: [w]}, 'elimination')).toEqual({code: 'waiting'});
   });
 
   it('drops later results when an earlier winner changes', () => {

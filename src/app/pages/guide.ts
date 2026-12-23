@@ -1,4 +1,4 @@
-import {Component, computed, signal} from '@angular/core';
+import {Component, computed, inject, signal} from '@angular/core';
 import {RouterLink} from '@angular/router';
 
 import {Example} from '../guide/example';
@@ -6,12 +6,16 @@ import {
   eliminationExample,
   fullExample,
   roundRobinExample,
+  SampleNames,
   upperLowerExample,
 } from '../guide/examples';
+import type {Key} from '../i18n/en';
+import {I18n} from '../i18n/i18n';
+import {Rich} from '../i18n/rich';
 
 @Component({
   selector: 'tn-guide',
-  imports: [RouterLink, Example],
+  imports: [RouterLink, Example, Rich],
   styles: `
     section {
       display: flex;
@@ -50,160 +54,119 @@ import {
   template: `
     <div class="flex flex-col gap-14">
       <header class="flex flex-col gap-4">
-        <h1>How to run a tournament</h1>
-        <p class="text-lg">
-          Tourny draws the matches, schedules them, and moves the winners on. You enter the scores.
-        </p>
-        <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="On this page">
+        <h1>{{ t('guide.title') }}</h1>
+        <p class="text-lg">{{ t('guide.intro') }}</p>
+        <nav class="flex flex-wrap gap-x-5 gap-y-2" [attr.aria-label]="t('guide.contents')">
           @for (s of contents; track s[0]) {
-            <a class="link" routerLink="/guide" [fragment]="s[0]">{{ s[1] }}</a>
+            <a class="link" routerLink="/guide" [fragment]="s[0]">{{ t(s[1]) }}</a>
           }
         </nav>
       </header>
-
       <section id="start">
-        <h2>First tournament</h2>
+        <h2>{{ t('guide.start') }}</h2>
         <ol>
-          <li>
-            Choose <b>New tournament</b>. Give it a name and at least one stage, then
-            <b>Create tournament</b>.
-          </li>
-          <li>
-            On the <b>Participants</b> tab, choose <b>Add participants</b> and enter one name per
-            line, strongest first. That order is the seeding.
-          </li>
-          <li>
-            Choose <b>Add venue</b> for each court or table, so that matches can be played side by
-            side.
-          </li>
-          <li>
-            Open the tab of the first stage. Choose <b>Add group</b> once for each group you want,
-            then <b>Fill with all participants</b>. Without groups, everyone goes into one.
-          </li>
-          <li>Choose <b>Draw matches</b>.</li>
-          <li>
-            Choose <b>Schedule matches</b>, say when you can play, then <b>Add session</b> and
-            <b>Save schedule</b>.
-          </li>
-          <li>
-            Do the same for later stages, using <b>Fill from</b> the stage before. You don't have to
-            wait for its results.
-          </li>
-          <li>Select a match to enter its score.</li>
+          <li><tn-rich key="guide.start1" /></li>
+          <li><tn-rich key="guide.start2" /></li>
+          <li><tn-rich key="guide.start3" /></li>
+          <li><tn-rich key="guide.start4" /></li>
+          <li><tn-rich key="guide.start5" /></li>
+          <li><tn-rich key="guide.start6" /></li>
+          <li><tn-rich key="guide.start7" /></li>
+          <li><tn-rich key="guide.start8" /></li>
         </ol>
       </section>
-
       <section id="words">
-        <h2>Words you'll see</h2>
+        <h2>{{ t('guide.words') }}</h2>
         <dl>
-          <dt>Stage</dt>
-          <dd>One part of the tournament with its own format, such as groups or finals.</dd>
-          <dt>Group</dt>
-          <dd>
-            Participants who only play each other within a stage. Every group gets its own table or
-            bracket.
-          </dd>
-          <dt>Go through</dt>
-          <dd>How many from each group move on to the next stage.</dd>
-          <dt>1st in Group A</dt>
-          <dd>
-            A place in the stage before. It stands in for whoever finishes there, and turns into
-            their name once that group is finished.
-          </dd>
-          <dt>Best of</dt>
-          <dd>The most games in a match. In a best of 3, the first to win 2 games wins.</dd>
+          <dt>{{ t('guide.stage') }}</dt>
+          <dd>{{ t('guide.stageText') }}</dd>
+          <dt>{{ t('guide.group') }}</dt>
+          <dd>{{ t('guide.groupText') }}</dd>
+          <dt>{{ t('guide.through') }}</dt>
+          <dd>{{ t('guide.throughText') }}</dd>
+          <dt>{{ t('place.group', {rank: i18n.ordinal(1), group: 'A'}) }}</dt>
+          <dd>{{ t('guide.placeText') }}</dd>
+          <dt>{{ t('bestOf') }}</dt>
+          <dd>{{ t('guide.bestOfText') }}</dd>
         </dl>
       </section>
-
       <section id="round-robin">
-        <h2>Round robin</h2>
-        <p>
-          Everyone in a group plays everyone else once. Choose it when all should get the same
-          number of matches, or to sort out who goes through. It grows quickly: 4 participants play
-          6 matches, 8 play 28.
-        </p>
-        <p>
-          Equal on wins? The results between those who are tied decide, then the difference in
-          games, then in points. With an even best of, a match can end in a draw.
-        </p>
-        <p><b>Example:</b> 4 players, best of 1, 2 go through.</p>
-        <tn-example [tournament]="roundRobin" />
+        <h2>{{ t('type.round_robin') }}</h2>
+        <p><tn-rich key="guide.robin1" /></p>
+        <p><tn-rich key="guide.robin2" /></p>
+        <p><tn-rich key="guide.example" [params]="{text: t('guide.robinExample')}" /></p>
+        <tn-example [tournament]="roundRobin()" />
       </section>
-
       <section id="elimination">
-        <h2>Single elimination</h2>
+        <h2>{{ t('type.elimination') }}</h2>
+        <p><tn-rich key="guide.single1" /></p>
+        <p><tn-rich key="guide.single2" /></p>
         <p>
-          Lose once and you are out. Choose it when time is short: there is always one match fewer
-          than there are participants.
+          <tn-rich
+            key="guide.example"
+            [params]="{
+              text: t('guide.singleExample', {
+                first: elimination().participants[0].name,
+                second: elimination().participants[1].name,
+              }),
+            }"
+          />
         </p>
-        <p>
-          The best seeds are kept apart until late. If the numbers don't fill the bracket, the top
-          seeds start a round later.
-        </p>
-        <p><b>Example:</b> 6 players, best of 3. Okafor and Reyes skip the first round.</p>
-        <tn-example [tournament]="elimination" />
+        <tn-example [tournament]="elimination()" />
       </section>
-
       <section id="upper-lower">
-        <h2>Upper and lower brackets</h2>
-        <p>
-          Also called double elimination: you are out after your second loss. Whoever loses in the
-          upper bracket drops into the lower one and can still win. It takes about twice as many
-          matches as single elimination.
-        </p>
-        <p>
-          The winners of both brackets meet in the grand final. If the upper-bracket winner loses
-          it, that is only their first loss, so one more match decides. Otherwise that match shows
-          as “Not needed”.
-        </p>
-        <p><b>Example:</b> 4 players, best of 3.</p>
-        <tn-example [tournament]="upperLower" />
+        <h2>{{ t('type.upper_lower') }}</h2>
+        <p><tn-rich key="guide.double1" /></p>
+        <p><tn-rich key="guide.double2" /></p>
+        <p><tn-rich key="guide.example" [params]="{text: t('guide.doubleExample')}" /></p>
+        <tn-example [tournament]="upperLower()" />
       </section>
-
       <section id="full">
-        <h2>Full example: 1v1s, groups of 4, then finals</h2>
-        <p>
-          The Harbour Open has 16 players, two courts and one weekend. Half are out after a single
-          match, the other 8 play in groups, and the best 4 meet in finals with a second chance.
-        </p>
-
-        <h3>Set it up</h3>
+        <h2>{{ t('guide.full') }}</h2>
+        <p><tn-rich key="guide.fullIntro" /></p>
+        <h3>{{ t('guide.setUp') }}</h3>
         <ol>
           <li>
-            Create the tournament with three stages:
+            {{ t('guide.full1') }}
             <ul class="mt-2">
-              <li><b>1v1 openers:</b> Single elimination, best of 3, 1 goes through per group</li>
-              <li><b>Groups of 4:</b> Round robin, best of 1, 2 go through per group</li>
-              <li><b>Finals:</b> Upper and lower brackets, best of 3, 1 goes through</li>
+              <li><tn-rich key="guide.full1a" [params]="{stage: names().openers}" /></li>
+              <li><tn-rich key="guide.full1b" [params]="{stage: names().groups}" /></li>
+              <li><tn-rich key="guide.full1c" [params]="{stage: names().finals}" /></li>
             </ul>
           </li>
-          <li>Add the 16 players, strongest first, and two venues.</li>
+          <li>{{ t('guide.full2') }}</li>
+          <li><tn-rich key="guide.full3" [params]="{stage: names().openers}" /></li>
           <li>
-            In <b>1v1 openers</b>, choose <b>Add group</b> 8 times, then
-            <b>Fill with all participants</b>. Two players in each group make one match, and its
-            winner goes through. The 1st seed meets the 16th, the 2nd meets the 15th, and so on.
+            <tn-rich
+              key="guide.full4"
+              [params]="{
+                stage: names().groups,
+                button: t('stage.fillFrom', {stage: names().openers}),
+              }"
+            />
           </li>
           <li>
-            In <b>Groups of 4</b>, choose <b>Add group</b> twice, then <b>Fill from 1v1 openers</b>.
+            <tn-rich
+              key="guide.full5"
+              [params]="{
+                stage: names().finals,
+                button: t('stage.fillFrom', {stage: names().groups}),
+              }"
+            />
           </li>
-          <li>In <b>Finals</b>, choose <b>Fill from Groups of 4</b>. One group is made for you.</li>
           <li>
-            In each stage, in order, choose <b>Draw matches</b>, then <b>Schedule matches</b>:
+            <tn-rich key="guide.full6" />
             <ul class="mt-2">
-              <li>1v1 openers: Saturday from 09:00, 45 minutes each</li>
-              <li>Groups of 4: Saturday from 13:00, 30 minutes each</li>
-              <li>Finals: Sunday from 10:00, 60 minutes each</li>
+              <li><tn-rich key="guide.full6a" [params]="{stage: names().openers}" /></li>
+              <li><tn-rich key="guide.full6b" [params]="{stage: names().groups}" /></li>
+              <li><tn-rich key="guide.full6c" [params]="{stage: names().finals}" /></li>
             </ul>
           </li>
         </ol>
-        <p>
-          All 27 matches now have a time and a court, before anyone has played. The last one is only
-          played if the grand final calls for it.
-        </p>
-
-        <h3>Watch it fill in</h3>
-        <p>Pick a moment in the weekend, then look around the stages.</p>
-        <div class="flex flex-wrap gap-2" role="group" aria-label="Moment in the tournament">
+        <p><tn-rich key="guide.fullDone" /></p>
+        <h3>{{ t('guide.watch') }}</h3>
+        <p>{{ t('guide.watchText') }}</p>
+        <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="t('guide.moment')">
           @for (label of moments; track label; let i = $index) {
             <button
               type="button"
@@ -212,7 +175,7 @@ import {
               [attr.aria-pressed]="i === moment()"
               (click)="goTo(i)"
             >
-              {{ label }}
+              {{ t(label) }}
             </button>
           }
         </div>
@@ -220,7 +183,7 @@ import {
           <div
             class="border-court flex gap-1 overflow-x-auto border-b-4"
             role="group"
-            aria-label="Stage"
+            [attr.aria-label]="t('stages')"
           >
             @for (s of current().stages; track s.id; let i = $index) {
               <button
@@ -239,75 +202,74 @@ import {
       </section>
 
       <section id="running">
-        <h2>While you play</h2>
+        <h2>{{ t('guide.running') }}</h2>
         <dl>
-          <dt>Scores</dt>
-          <dd>Select a match and choose <b>Enter score</b>. Add a game at a time.</dd>
-          <dt>No-shows</dt>
-          <dd>In the match, set <b>Not played out</b> to whoever wins by forfeit.</dd>
-          <dt>Mistakes</dt>
-          <dd>
-            Change the score. If that changes who plays a later match that already has a result, you
-            are asked before that result is deleted.
-          </dd>
-          <dt>Delays</dt>
-          <dd>
-            Change the time in one match, or use <b>Schedule matches</b> to plan the rest again.
-            Played matches keep their times. A red match clashes with another one, or starts before
-            it is decided who plays.
-          </dd>
-          <dt>Spectators</dt>
-          <dd>
-            Choose <b>Share</b> and send the link. Anyone who has it can follow along without
-            signing in, and only you can change anything.
-          </dd>
-          <dt>Spreadsheets</dt>
-          <dd>Each stage has <b>Copy for spreadsheet</b> and <b>Download CSV</b>.</dd>
+          <dt>{{ t('guide.scores') }}</dt>
+          <dd><tn-rich key="guide.scoresText" /></dd>
+          <dt>{{ t('guide.noShows') }}</dt>
+          <dd><tn-rich key="guide.noShowsText" /></dd>
+          <dt>{{ t('guide.mistakes') }}</dt>
+          <dd><tn-rich key="guide.mistakesText" /></dd>
+          <dt>{{ t('guide.delays') }}</dt>
+          <dd><tn-rich key="guide.delaysText" /></dd>
+          <dt>{{ t('guide.spectators') }}</dt>
+          <dd><tn-rich key="guide.spectatorsText" /></dd>
+          <dt>{{ t('guide.sheets') }}</dt>
+          <dd><tn-rich key="guide.sheetsText" /></dd>
         </dl>
       </section>
-
       <section id="careful">
-        <h2>Changes that clear matches</h2>
-        <p>
-          These remove the drawn matches and their times. You are asked first only if results would
-          be lost.
-        </p>
+        <h2>{{ t('guide.careful') }}</h2>
+        <p><tn-rich key="guide.careful0" /></p>
         <ul>
-          <li>Changing who is in a group, or their order, clears that whole stage.</li>
-          <li>
-            Removing a participant clears every stage you put them in, including its other groups.
-            If someone drops out midway, enter forfeits instead.
-          </li>
-          <li>Changing the format of a stage, or drawing it again, clears that stage.</li>
+          <li><tn-rich key="guide.careful1" /></li>
+          <li><tn-rich key="guide.careful2" /></li>
+          <li><tn-rich key="guide.careful3" /></li>
         </ul>
-        <p>Renaming, moving matches and changing venues are always safe.</p>
+        <p><tn-rich key="guide.safe" /></p>
       </section>
-
-      <p><a class="btn btn-main" routerLink="/tournaments/new">New tournament</a></p>
+      <p><a class="btn btn-main" routerLink="/tournaments/new">{{ t('newTournament') }}</a></p>
     </div>
   `,
 })
 export class Guide {
-  protected readonly contents = [
-    ['start', 'First tournament'],
-    ['words', "Words you'll see"],
-    ['round-robin', 'Round robin'],
-    ['elimination', 'Single elimination'],
-    ['upper-lower', 'Upper and lower brackets'],
-    ['full', 'Full example'],
-    ['running', 'While you play'],
-    ['careful', 'Changes that clear matches'],
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
+  protected readonly contents: [string, Key][] = [
+    ['start', 'guide.start'],
+    ['words', 'guide.words'],
+    ['round-robin', 'type.round_robin'],
+    ['elimination', 'type.elimination'],
+    ['upper-lower', 'type.upper_lower'],
+    ['full', 'guide.fullShort'],
+    ['running', 'guide.running'],
+    ['careful', 'guide.careful'],
   ];
 
-  protected readonly roundRobin = roundRobinExample();
-  protected readonly elimination = eliminationExample();
-  protected readonly upperLower = upperLowerExample();
+  protected readonly names = computed((): SampleNames => ({
+    league: this.t('sample.league'),
+    cup: this.t('sample.cup'),
+    second: this.t('sample.second'),
+    openers: this.t('sample.openers'),
+    groups: this.t('sample.groups'),
+    finals: this.t('sample.finals'),
+    court: n => this.t('sample.court', {n}),
+  }));
+  protected readonly roundRobin = computed(() => roundRobinExample(this.names()));
+  protected readonly elimination = computed(() => eliminationExample(this.names()));
+  protected readonly upperLower = computed(() => upperLowerExample(this.names()));
 
-  readonly #steps = fullExample();
-  protected readonly moments = ['Just drawn', '1v1s played', 'Groups played', 'All played'];
+  readonly #steps = computed(() => fullExample(this.names()));
+  protected readonly moments: Key[] = [
+    'guide.moment0',
+    'guide.moment1',
+    'guide.moment2',
+    'guide.moment3',
+  ];
   protected readonly moment = signal(0);
   protected readonly stage = signal(0);
-  protected readonly current = computed(() => this.#steps[this.moment()]);
+  protected readonly current = computed(() => this.#steps()[this.moment()]);
 
   /** Shows the stage that is up next at that moment. */
   protected goTo(moment: number) {

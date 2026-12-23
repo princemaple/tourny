@@ -23,19 +23,8 @@ export class Session {
   }
 
   async verify(token: string) {
-    const {user} = await this.#verify(token);
+    const {user} = await this.#api.post<{user: User}>('/auth/verify', {token});
     this.user.set(user);
-  }
-
-  async #verify(token: string): Promise<{user: User}> {
-    const res = await fetch('/api/auth/verify', {
-      method: 'POST',
-      headers: {'content-type': 'application/json'},
-      body: JSON.stringify({token}),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error);
-    return json;
   }
 
   async signOut() {

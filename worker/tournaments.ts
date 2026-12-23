@@ -1,13 +1,15 @@
 import {Hono} from 'hono';
 import type {Context} from 'hono';
 
+import type {ErrorCode, Problem} from '../shared/errors.ts';
 import {generateMatches} from '../shared/generate.ts';
+import type {Params} from '../shared/message.ts';
 import {hasResult, scoreError} from '../shared/results.ts';
 import {dealIntoGroups, groupSize, placesThrough, settle} from '../shared/standings.ts';
 import type {Group, Match, Place, Stage, Tournament} from '../shared/types.ts';
 import {requireUser} from './auth.ts';
 import type {App} from './env.ts';
-import {invalid, NeedsConfirmation, notFound} from './errors.ts';
+import {AppError, invalid, notFound} from './errors.ts';
 import * as store from './store.ts';
 import * as check from './validate.ts';
 
@@ -16,7 +18,6 @@ const MAX_GROUPS = 64;
 /** A round robin of 256 would be 32,640 matches. */
 const MAX_MATCHES = 5000;
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const find = <T extends {id: string}>(items: T[], id: string, what: string): T => {
   const item = items.find(i => i.id === id);
   if (!item) throw notFound(what);
@@ -37,11 +38,9 @@ async function commit(c: Context<App>, id: string, statements: D1PreparedStateme
 }
 
 /** Asks before throwing away recorded results. */
-function confirmLoss(c: Context<App>, matches: Match[], reason: string) {
+function confirmLoss(c: Context<App>, matches: Match[], code: ErrorCode, params?: Params) {
   const count = matches.filter(hasResult).length;
-  if (count && c.req.query('force') !== '1') {
-    throw new NeedsConfirmation(`${reason} deletes ${plural(count, 'recorded result')}.`);
-  }
+  if (count && c.req.query('force') !== '1') throw new AppError(409, code, {...params, count});
 }
 
 /**
@@ -51,7 +50,7 @@ function confirmLoss(c: Context<App>, matches: Match[], reason: string) {
 function commitStages(
   c: Context<App>,
   t: Tournament,
-  reason: string,
+  reason: ErrorCode | Problem,
   stages: Stage[],
   statements: D1PreparedStatement[],
   edited?: Match,
@@ -60,10 +59,12 @@ function commitStages(
   const before = new Map(t.stages.flatMap(s => s.matches).map(m => [m.id, m]));
   const after = new Map(settled.flatMap(s => s.matches).map(m => [m.id, m]));
   const keeps = (m: Match | undefined) => !!m && hasResult(m);
+  const {code, params}: Problem = typeof reason === 'string' ? {code: reason} : reason;
   confirmLoss(
     c,
     [...before.values()].filter(m => m.id !== edited?.id && !keeps(after.get(m.id))),
-    reason,
+    code,
+    params,
   );
   const updates = settled.flatMap(s => {
     const changed = s.matches.filter(m => before.has(m.id) && before.get(m.id) !== m);
@@ -97,7 +98,7 @@ export const tournaments = new Hono<App>()
     const input = check.tournamentInput(await c.req.json());
     for (const s of input.stages) if (s.id) find(t.stages, s.id, 'Stage');
     const ids = input.stages.map(s => s.id).filter(Boolean);
-    if (new Set(ids).size !== ids.length) throw invalid('A stage is listed twice.');
+    if (new Set(ids).size !== ids.length) throw invalid('stageTwice');
 
     const retyped = t.stages.filter(s =>
       input.stages.some(i => i.id === s.id && i.type !== s.type),
@@ -106,7 +107,7 @@ export const tournaments = new Hono<App>()
       const old = t.stages.find(s => s.id === id);
       return old ? [{...old, type, matches: old.type === type ? old.matches : []}] : [];
     });
-    return commitStages(c, t, 'This change', stages, [
+    return commitStages(c, t, 'loseEdit', stages, [
       ...store.saveTournament(c.env.DB, t.id, requireUser(c).id, input),
       store.deleteMatches(
         c.env.DB,
@@ -134,9 +135,9 @@ export const tournaments = new Hono<App>()
     const names = check
       .list((await body(c))['names'], 'Participants', MAX_PARTICIPANTS)
       .map(n => check.text(n, 'Name', 100));
-    if (!names.length) throw invalid('Enter at least one name.');
+    if (!names.length) throw invalid('enterName');
     if (t.participants.length + names.length > MAX_PARTICIPANTS) {
-      throw invalid(`A tournament can have ${MAX_PARTICIPANTS} participants at most.`);
+      throw invalid('maxParticipants', {max: MAX_PARTICIPANTS});
     }
     return commit(c, t.id, [store.insertParticipants(c.env.DB, t.id, names)]);
   })
@@ -175,7 +176,7 @@ export const tournaments = new Hono<App>()
           }
         : s,
     );
-    return commitStages(c, t, `Removing ${p.name}`, stages, [
+    return commitStages(c, t, {code: 'loseParticipant', params: {name: p.name}}, stages, [
       store.deleteMatches(
         c.env.DB,
         affected.map(s => s.id),
@@ -186,7 +187,7 @@ export const tournaments = new Hono<App>()
 
   .post('/:id/venues', async c => {
     const t = await owned(c);
-    if (t.venues.length >= 100) throw invalid('A tournament can have 100 venues at most.');
+    if (t.venues.length >= 100) throw invalid('maxVenues', {max: 100});
     const input = await body(c);
     return commit(c, t.id, [
       c.env.DB.prepare(
@@ -223,8 +224,7 @@ export const tournaments = new Hono<App>()
   .post('/:id/stages/:sid/groups', async c => {
     const t = await owned(c);
     const s = find(t.stages, c.req.param('sid'), 'Stage');
-    if (s.groups.length >= MAX_GROUPS)
-      throw invalid(`A stage can have ${MAX_GROUPS} groups at most.`);
+    if (s.groups.length >= MAX_GROUPS) throw invalid('maxGroups', {max: MAX_GROUPS});
     return commit(c, t.id, [store.insertGroup(c.env.DB, s, crypto.randomUUID())]);
   })
 
@@ -249,7 +249,7 @@ export const tournaments = new Hono<App>()
       groups: s.groups.filter(other => other !== g),
       matches: s.matches.filter(m => m.groupId !== g.id),
     });
-    return commitStages(c, t, `Removing group ${g.name}`, stages, [
+    return commitStages(c, t, {code: 'loseGroup', params: {name: g.name}}, stages, [
       c.env.DB.prepare('DELETE FROM pool WHERE id = ?').bind(g.id),
     ]);
   })
@@ -273,16 +273,16 @@ export const tournaments = new Hono<App>()
       };
     });
     if (groups.some(g => g.participantIds.length && g.places.length)) {
-      throw invalid('A group holds either participants or places. Fill this stage again.');
+      throw invalid('mixedGroup');
     }
     const places = groups.flatMap(g => g.places);
     for (const p of places) find(before?.groups ?? [], p.groupId, 'Group');
     if (new Set(places.map(p => `${p.groupId} ${p.rank}`)).size !== places.length) {
-      throw invalid('A place is used twice.');
+      throw invalid('placeTwice');
     }
     const all = groups.flatMap(g => g.participantIds);
     if (!all.every(id => known.has(id))) throw notFound('Participant');
-    if (new Set(all).size !== all.length) throw invalid('A participant is in two groups.');
+    if (new Set(all).size !== all.length) throw invalid('twoGroups');
     return assign(c, t, s, groups);
   })
 
@@ -292,16 +292,18 @@ export const tournaments = new Hono<App>()
     const s = find(t.stages, c.req.param('sid'), 'Stage');
     const previous = t.stages[t.stages.indexOf(s) - 1];
     if (previous && !previous.groups.length) {
-      throw invalid(`Add groups to ${previous.name} first.`);
+      throw invalid('groupsFirst', {stage: previous.name});
     }
     if (!previous && !t.participants.length) {
-      throw invalid('Add participants to the tournament first.');
+      throw invalid('participantsFirst');
     }
     const places = previous ? placesThrough(previous) : [];
     if (places.length > MAX_PARTICIPANTS) {
-      throw invalid(
-        `${places.length} go through from ${previous!.name}. A stage can have ${MAX_PARTICIPANTS} at most.`,
-      );
+      throw invalid('tooManyThrough', {
+        count: places.length,
+        stage: previous!.name,
+        max: MAX_PARTICIPANTS,
+      });
     }
 
     const setup: D1PreparedStatement[] = [];
@@ -326,17 +328,15 @@ export const tournaments = new Hono<App>()
     const t = await owned(c);
     const s = find(t.stages, c.req.param('sid'), 'Stage');
     const small = s.groups.find(g => groupSize(g) < 2);
-    if (!s.groups.length) throw invalid('Add a group with participants first.');
-    if (small) throw invalid(`Group ${small.name} needs at least two participants.`);
+    if (!s.groups.length) throw invalid('addGroupFirst');
+    if (small) throw invalid('smallGroup', {group: small.name});
 
     const matches = generateMatches(s.type, s.groups, s.bestOf);
     if (matches.length > MAX_MATCHES) {
-      throw invalid(
-        `That makes ${matches.length} matches. Split the participants into more groups.`,
-      );
+      throw invalid('tooManyMatches', {count: matches.length});
     }
     const stages = settle(withStage(t, s, {matches})).stages;
-    return commitStages(c, t, 'Drawing the matches again', stages, [
+    return commitStages(c, t, 'loseDraw', stages, [
       store.deleteMatches(c.env.DB, [s.id]),
       store.insertMatches(c.env.DB, s.id, find(stages, s.id, 'Stage').matches),
     ]);
@@ -345,7 +345,7 @@ export const tournaments = new Hono<App>()
   .delete('/:id/stages/:sid/matches', async c => {
     const t = await owned(c);
     const s = find(t.stages, c.req.param('sid'), 'Stage');
-    return commitStages(c, t, 'Clearing the matches', withStage(t, s, {matches: []}), [
+    return commitStages(c, t, 'loseClear', withStage(t, s, {matches: []}), [
       store.deleteMatches(c.env.DB, [s.id]),
     ]);
   })
@@ -380,17 +380,10 @@ export const tournaments = new Hono<App>()
     if (after.venueId) find(t.venues, after.venueId, 'Venue');
     if (after.forfeit) after.games = [];
     const problem = scoreError(after, s.type);
-    if (problem) throw invalid(problem);
+    if (problem) throw invalid(problem.code, problem.params);
 
     const matches = s.matches.map(m => (m === before ? after : m));
-    return commitStages(
-      c,
-      t,
-      'This changes who plays the next matches and',
-      withStage(t, s, {matches}),
-      [],
-      before,
-    );
+    return commitStages(c, t, 'loseNext', withStage(t, s, {matches}), [], before);
   });
 
 async function assign(
@@ -410,7 +403,7 @@ async function assign(
   }
 
   const stages = withStage(t, s, {groups: members, matches: []});
-  return commitStages(c, t, 'Changing the groups', stages, [
+  return commitStages(c, t, 'loseMembers', stages, [
     ...setup,
     store.deleteMatches(c.env.DB, [s.id]),
     ...store.setMembers(c.env.DB, s.id, groups),

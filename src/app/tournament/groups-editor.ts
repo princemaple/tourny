@@ -9,6 +9,7 @@ import {Component, computed, inject, input} from '@angular/core';
 
 import {groupSize} from '../../../shared/standings';
 import type {Group, Place, Stage} from '../../../shared/types';
+import {I18n} from '../i18n/i18n';
 import {Dialogs} from '../ui/dialogs';
 import {Icon} from '../ui/icon';
 import {TournamentStore} from './store';
@@ -25,13 +26,15 @@ type Member = {key: string; name: string; origin: string; id?: string; place?: P
         <section class="border-line flex flex-col border p-3">
           <header class="mb-2 flex items-center">
             <div class="flex-1">
-              <h3>Group {{ g.name }}</h3>
-              <p class="text-soft text-sm">{{ g.winnerCount }} of {{ size(g) }} go through</p>
+              <h3>{{ t('group.title', {name: g.name}) }}</h3>
+              <p class="text-soft text-sm">
+                {{ t('group.through', {count: g.winnerCount, size: size(g)}) }}
+              </p>
             </div>
             <button
               type="button"
               class="btn-icon"
-              [attr.aria-label]="'Edit group ' + g.name"
+              [attr.aria-label]="t('group.edit', {name: g.name})"
               (click)="edit(g)"
             >
               <tn-icon name="edit" />
@@ -39,7 +42,7 @@ type Member = {key: string; name: string; origin: string; id?: string; place?: P
             <button
               type="button"
               class="btn-icon"
-              [attr.aria-label]="'Remove group ' + g.name"
+              [attr.aria-label]="t('group.remove', {name: g.name})"
               (click)="store.change('DELETE', path(g))"
             >
               <tn-icon name="close" />
@@ -53,11 +56,7 @@ type Member = {key: string; name: string; origin: string; id?: string; place?: P
           >
             @for (m of members(g); track m.key; let i = $index) {
               <li cdkDrag [cdkDragData]="m" class="flex min-h-9 items-center gap-2 bg-white">
-                <span
-                  cdkDragHandle
-                  class="text-soft cursor-move"
-                  title="Drag to change seeding or group"
-                >
+                <span cdkDragHandle class="text-soft cursor-move" [title]="t('group.drag')">
                   <tn-icon name="grip" />
                 </span>
                 <span class="text-soft w-5 text-right text-sm tabular-nums">{{ i + 1 }}</span>
@@ -68,20 +67,20 @@ type Member = {key: string; name: string; origin: string; id?: string; place?: P
                   }
                 </span>
                 <select
-                  class="text-soft h-8 max-w-24 rounded-sm text-sm"
-                  [attr.aria-label]="'Move ' + m.name"
+                  class="text-soft h-8 max-w-32 rounded-sm text-sm"
+                  [attr.aria-label]="t('group.moveName', {name: m.name})"
                   (change)="moveTo(m, $any($event.target))"
                 >
-                  <option value="">Move…</option>
+                  <option value="">{{ t('group.move') }}</option>
                   @if (i > 0) {
-                    <option value="up">Up</option>
+                    <option value="up">{{ t('group.up') }}</option>
                   }
                   @for (other of stage().groups; track other.id) {
                     @if (other.id !== g.id) {
-                      <option [value]="other.id">Group {{ other.name }}</option>
+                      <option [value]="other.id">{{ t('group.title', {name: other.name}) }}</option>
                     }
                   }
-                  <option value="out">Take out</option>
+                  <option value="out">{{ t('group.out') }}</option>
                 </select>
               </li>
             }
@@ -91,18 +90,18 @@ type Member = {key: string; name: string; origin: string; id?: string; place?: P
     </div>
     @if (stage().groups.length && unassigned().length) {
       <div class="mt-4">
-        <h3>Not in a group</h3>
+        <h3>{{ t('group.unassigned') }}</h3>
         <ul class="mt-2 flex flex-wrap gap-2">
           @for (p of unassigned(); track p.key) {
             <li>
               <select
                 class="input"
-                [attr.aria-label]="'Add ' + p.name + ' to a group'"
+                [attr.aria-label]="t('group.addName', {name: p.name})"
                 (change)="moveTo(p, $any($event.target))"
               >
                 <option value="">{{ p.name }}</option>
                 @for (g of stage().groups; track g.id) {
-                  <option [value]="g.id">Add to group {{ g.name }}</option>
+                  <option [value]="g.id">{{ t('group.addTo', {name: g.name}) }}</option>
                 }
               </select>
             </li>
@@ -113,6 +112,9 @@ type Member = {key: string; name: string; origin: string; id?: string; place?: P
   `,
 })
 export class GroupsEditor {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   readonly stage = input.required<Stage>();
   readonly isFirst = input.required<boolean>();
   protected readonly store = inject(TournamentStore);
@@ -187,13 +189,13 @@ export class GroupsEditor {
 
   protected async edit(g: Group) {
     const input = await this.#dialogs.prompt<Pick<Group, 'name' | 'winnerCount'>>({
-      title: `Edit group ${g.name}`,
-      action: 'Save group',
+      title: this.t('group.edit', {name: g.name}),
+      action: this.t('group.save'),
       fields: [
-        {name: 'name', label: 'Name', value: g.name},
+        {name: 'name', label: this.t('name'), value: g.name},
         {
           name: 'winnerCount',
-          label: 'How many go through',
+          label: this.t('group.count'),
           type: 'number',
           value: g.winnerCount,
           min: 1,

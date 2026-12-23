@@ -18,14 +18,21 @@ const NAMES =
     ' ',
   );
 
+/** What the examples call things. */
+export type SampleNames = Record<
+  'league' | 'cup' | 'second' | 'openers' | 'groups' | 'finals',
+  string
+> & {court: (n: number) => string};
+
 /** Fills and draws every stage up front, by the same rules as a real tournament. */
-export function draw(name: string, players: number, plans: StagePlan[], courts = 0): Tournament {
+export function draw(
+  name: string,
+  players: number,
+  plans: StagePlan[],
+  courts: string[] = [],
+): Tournament {
   const participants = NAMES.slice(0, players).map((n, i) => ({id: `p${i + 1}`, name: n}));
-  const venues = Array.from({length: courts}, (_, i) => ({
-    id: `v${i + 1}`,
-    name: `Court ${i + 1}`,
-    description: '',
-  }));
+  const venues = courts.map((court, i) => ({id: `v${i + 1}`, name: court, description: ''}));
 
   const stages: Stage[] = [];
   for (const [i, {groups: count, session, ...plan}] of plans.entries()) {
@@ -107,32 +114,32 @@ export function play(t: Tournament, index: number): Tournament {
   }
 }
 
-export const roundRobinExample = () =>
+export const roundRobinExample = (names: SampleNames) =>
   play(
     draw('Round robin', 4, [
-      {name: 'Tuesday league', type: 'round_robin', bestOf: 1, winnerCount: 2, groups: 1},
+      {name: names.league, type: 'round_robin', bestOf: 1, winnerCount: 2, groups: 1},
     ]),
     0,
   );
 
-export const eliminationExample = () =>
+export const eliminationExample = (names: SampleNames) =>
   play(
     draw('Single elimination', 6, [
-      {name: 'Knockout cup', type: 'elimination', bestOf: 3, winnerCount: 1, groups: 1},
+      {name: names.cup, type: 'elimination', bestOf: 3, winnerCount: 1, groups: 1},
     ]),
     0,
   );
 
-export const upperLowerExample = () =>
+export const upperLowerExample = (names: SampleNames) =>
   play(
     draw('Upper and lower brackets', 4, [
-      {name: 'Second-chance cup', type: 'upper_lower', bestOf: 3, winnerCount: 1, groups: 1},
+      {name: names.second, type: 'upper_lower', bestOf: 3, winnerCount: 1, groups: 1},
     ]),
     0,
   );
 
 /** The full example after each step: drawn, then with one more stage played each time. */
-export function fullExample(): Tournament[] {
+export function fullExample(names: SampleNames): Tournament[] {
   const session = (startOn: string, startAt: string, endAt: string, duration: number) => ({
     startOn,
     startAt,
@@ -145,7 +152,7 @@ export function fullExample(): Tournament[] {
       16,
       [
         {
-          name: '1v1 openers',
+          name: names.openers,
           type: 'elimination',
           bestOf: 3,
           winnerCount: 1,
@@ -153,7 +160,7 @@ export function fullExample(): Tournament[] {
           session: session('2027-05-15', '09:00', '12:00', 45),
         },
         {
-          name: 'Groups of 4',
+          name: names.groups,
           type: 'round_robin',
           bestOf: 1,
           winnerCount: 2,
@@ -161,7 +168,7 @@ export function fullExample(): Tournament[] {
           session: session('2027-05-15', '13:00', '16:00', 30),
         },
         {
-          name: 'Finals',
+          name: names.finals,
           type: 'upper_lower',
           bestOf: 3,
           winnerCount: 1,
@@ -169,7 +176,7 @@ export function fullExample(): Tournament[] {
           session: session('2027-05-16', '10:00', '17:00', 60),
         },
       ],
-      2,
+      [1, 2].map(names.court),
     ),
   ];
   for (let i = 0; i < 3; i++) steps.push(play(steps[i], i));

@@ -2,6 +2,8 @@ import {Component, computed, inject, input} from '@angular/core';
 
 import {standings} from '../../../shared/standings';
 import type {Group, Match} from '../../../shared/types';
+import type {Key} from '../i18n/en';
+import {I18n} from '../i18n/i18n';
 import {TournamentStore} from './store';
 
 @Component({
@@ -11,10 +13,14 @@ import {TournamentStore} from './store';
     <table class="w-full text-left tabular-nums">
       <thead class="border-court border-b-4 text-sm">
         <tr>
-          <th class="py-2 pr-2 font-medium" scope="col"><span class="sr-only">Position</span></th>
-          <th class="w-full py-2 font-medium" scope="col">Participant</th>
-          @for (c of columns; track c.label) {
-            <th class="px-2 py-2 text-right font-medium" scope="col">{{ c.label }}</th>
+          <th class="py-2 pr-2 font-medium" scope="col">
+            <span class="sr-only">{{ t('table.position') }}</span>
+          </th>
+          <th class="w-full py-2 font-medium" scope="col">{{ t('table.participant') }}</th>
+          @for (c of columns; track c.key) {
+            <th class="px-2 py-2 text-right font-medium whitespace-nowrap" scope="col">
+              {{ t(c.key) }}
+            </th>
           }
         </tr>
       </thead>
@@ -28,8 +34,8 @@ import {TournamentStore} from './store';
               {{ i + 1 }}
             </td>
             <th scope="row" class="py-1.5 font-medium">{{ store.names().get(s.participantId) }}</th>
-            @for (c of columns; track c.label) {
-              <td class="px-2 py-1.5 text-right">{{ c.value(s) }}</td>
+            @for (c of columns; track c.key) {
+              <td class="px-2 py-1.5 text-right whitespace-nowrap">{{ c.value(s) }}</td>
             }
           </tr>
         }
@@ -45,12 +51,14 @@ import {TournamentStore} from './store';
       </tbody>
     </table>
     <p class="text-soft mt-2 text-sm">
-      Yellow marks who goes through. Ties are split by the results between the tied, then games,
-      then points.
+      {{ t('table.note') }}
     </p>
   `,
 })
 export class StandingsTable {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   readonly group = input.required<Group>();
   readonly matches = input.required<Match[]>();
   protected readonly store = inject(TournamentStore);
@@ -65,14 +73,14 @@ export class StandingsTable {
   );
 
   protected readonly columns: {
-    label: string;
+    key: Key;
     value: (s: ReturnType<typeof standings>[number]) => string | number;
   }[] = [
-    {label: 'Played', value: s => s.played},
-    {label: 'Won', value: s => s.won},
-    {label: 'Drawn', value: s => s.drawn},
-    {label: 'Lost', value: s => s.lost},
-    {label: 'Games', value: s => `${s.gamesFor}–${s.gamesAgainst}`},
-    {label: 'Points', value: s => `${s.pointsFor}–${s.pointsAgainst}`},
+    {key: 'table.played', value: s => s.played},
+    {key: 'table.won', value: s => s.won},
+    {key: 'table.drawn', value: s => s.drawn},
+    {key: 'table.lost', value: s => s.lost},
+    {key: 'table.games', value: s => `${s.gamesFor}–${s.gamesAgainst}`},
+    {key: 'table.points', value: s => `${s.pointsFor}–${s.pointsAgainst}`},
   ];
 }

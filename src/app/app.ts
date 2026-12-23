@@ -2,6 +2,7 @@ import {Component, inject} from '@angular/core';
 import {Router, RouterLink, RouterOutlet} from '@angular/router';
 
 import {Api} from './api';
+import {I18n, Lang, LANGUAGES} from './i18n/i18n';
 import {Session} from './session';
 import {Toasts} from './ui/toasts';
 
@@ -15,15 +16,25 @@ import {Toasts} from './ui/toasts';
           Tourny
         </a>
         @if (api.busy()) {
-          <span role="status" class="text-sm text-white/80">Saving…</span>
+          <span role="status" class="text-sm text-white/80">{{ t('app.saving') }}</span>
         }
         <span class="flex-1"></span>
         <a
           routerLink="/guide"
           class="inline-flex min-h-10 items-center px-2 font-medium underline underline-offset-3 focus-visible:outline-white"
+          >{{ t('app.guide') }}</a
         >
-          Guide
-        </a>
+        <select
+          class="bg-runoff min-h-10 max-w-32 px-1 font-medium focus-visible:outline-white"
+          [attr.aria-label]="t('app.language')"
+          (change)="choose($any($event.target).value)"
+        >
+          @for (l of languages; track l[0]) {
+            <option [value]="l[0]" [lang]="l[0]" [selected]="l[0] === i18n.lang()">
+              {{ l[1] }}
+            </option>
+          }
+        </select>
         @if (session.user(); as user) {
           <span class="hidden truncate text-sm sm:block">{{ user.email }}</span>
           <button
@@ -31,7 +42,7 @@ import {Toasts} from './ui/toasts';
             class="min-h-10 px-2 font-medium underline underline-offset-3 focus-visible:outline-white"
             (click)="signOut()"
           >
-            Sign out
+            {{ t('app.signOut') }}
           </button>
         }
       </div>
@@ -43,9 +54,17 @@ import {Toasts} from './ui/toasts';
   `,
 })
 export class App {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly languages = Object.entries(LANGUAGES);
+
   protected readonly session = inject(Session);
   protected readonly api = inject(Api);
   readonly #router = inject(Router);
+
+  protected choose(lang: Lang) {
+    void this.i18n.choose(lang);
+  }
 
   protected async signOut() {
     await this.session.signOut();

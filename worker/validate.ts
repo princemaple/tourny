@@ -19,27 +19,27 @@ const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 export function object(v: unknown, label = 'Request'): Json {
   if (typeof v !== 'object' || v === null || Array.isArray(v))
-    throw invalid(`${label} is invalid.`);
+    throw invalid('invalidValue', {label});
   return v as Json;
 }
 
 export function list(v: unknown, label: string, max: number): unknown[] {
-  if (!Array.isArray(v)) throw invalid(`${label} must be a list.`);
-  if (v.length > max) throw invalid(`${label}: ${max} at most.`);
+  if (!Array.isArray(v)) throw invalid('invalidValue', {label});
+  if (v.length > max) throw invalid('tooMany', {label, max});
   return v;
 }
 
 export function text(v: unknown, label: string, max: number, required = true): string {
   const s = typeof v === 'string' ? v.trim() : v == null && !required ? '' : null;
-  if (s === null) throw invalid(`${label} must be text.`);
-  if (required && !s) throw invalid(`${label} is required.`);
-  if (s.length > max) throw invalid(`${label} is too long (${max} characters at most).`);
+  if (s === null) throw invalid('invalidValue', {label});
+  if (required && !s) throw invalid('required', {label});
+  if (s.length > max) throw invalid('tooLong', {label, max});
   return s;
 }
 
 export function int(v: unknown, label: string, min: number, max: number): number {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) {
-    throw invalid(`${label} must be a whole number from ${min} to ${max}.`);
+    throw invalid('range', {label, min, max});
   }
   return v;
 }
@@ -54,12 +54,12 @@ const optional = <T>(v: unknown, parse: (v: unknown) => T): T | null =>
   v === null || v === undefined || v === '' ? null : parse(v);
 
 function pattern(v: unknown, label: string, regex: RegExp): string {
-  if (typeof v !== 'string' || !regex.test(v)) throw invalid(`${label} is invalid.`);
+  if (typeof v !== 'string' || !regex.test(v)) throw invalid('invalidValue', {label});
   // Rejects impossible values such as 2026-02-31, which Date would silently roll over.
   const full = regex === DATE ? `${v}T00:00` : regex === TIME ? `2000-01-01T${v}` : v;
   const ms = Date.parse(`${full}Z`);
   if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 16) !== full) {
-    throw invalid(`${label} is invalid.`);
+    throw invalid('invalidValue', {label});
   }
   return v;
 }
@@ -71,13 +71,14 @@ const bestOf = (v: unknown) => int(v, 'Best of', 1, 99);
 
 export function checkBestOf(n: number, type: StageType) {
   if (type !== 'round_robin' && n % 2 === 0) {
-    throw invalid('Best of must be an odd number in elimination stages.');
+    throw invalid('oddBestOf');
   }
 }
 
 function stageInput(v: unknown): StageInput {
   const s = object(v, 'Stage');
-  if (!STAGE_TYPES.includes(s['type'] as StageType)) throw invalid('Stage type is invalid.');
+  if (!STAGE_TYPES.includes(s['type'] as StageType))
+    throw invalid('invalidValue', {label: 'Stage type'});
   const stage: StageInput = {
     name: text(s['name'], 'Stage name', 100),
     type: s['type'] as StageType,
@@ -95,7 +96,7 @@ export function tournamentInput(v: unknown): TournamentInput {
     text(k, 'Extra info label', 100),
     text(value, 'Extra info value', 1000),
   ]);
-  if (meta.length > 50) throw invalid('Extra info: 50 at most.');
+  if (meta.length > 50) throw invalid('tooMany', {label: 'Extra info', max: 50});
 
   const input: TournamentInput = {
     name: text(t['name'], 'Name', 200),
@@ -105,9 +106,9 @@ export function tournamentInput(v: unknown): TournamentInput {
     meta: Object.fromEntries(meta),
     stages: list(t['stages'], 'Stages', 20).map(stageInput),
   };
-  if (!input.stages.length) throw invalid('Add at least one stage.');
+  if (!input.stages.length) throw invalid('addStage');
   if (input.startOn && input.endOn && input.endOn < input.startOn) {
-    throw invalid('The end date is before the start date.');
+    throw invalid('endBeforeStart');
   }
   return input;
 }
@@ -123,7 +124,7 @@ export function matchInput(v: unknown): MatchInput {
   if ('games' in m) input.games = list(m['games'], 'Games', 99).map(game);
   if ('forfeit' in m) {
     if (![null, 'left', 'right'].includes(m['forfeit'] as string)) {
-      throw invalid('Forfeit is invalid.');
+      throw invalid('invalidValue', {label: 'Forfeit'});
     }
     input.forfeit = m['forfeit'] as MatchInput['forfeit'];
   }
@@ -135,8 +136,8 @@ export function matchInput(v: unknown): MatchInput {
 }
 
 export function checkTimes(startAt: string | null, endAt: string | null) {
-  if (endAt && !startAt) throw invalid('Set a start time as well as an end time.');
-  if (startAt && endAt && endAt <= startAt) throw invalid('The match ends before it starts.');
+  if (endAt && !startAt) throw invalid('needStart');
+  if (startAt && endAt && endAt <= startAt) throw invalid('endsBeforeStart');
 }
 
 function rule(v: unknown): ScheduleRule {
@@ -148,7 +149,7 @@ function rule(v: unknown): ScheduleRule {
       endOn: date(r['endOn'], 'Last day off'),
     };
   }
-  if (r['type'] !== 'include') throw invalid('Rule is invalid.');
+  if (r['type'] !== 'include') throw invalid('invalidValue', {label: 'Rule'});
   return {
     type: 'include',
     venueIds: list(r['venueIds'], 'Venues', 100).map(id => text(id, 'Venue', 50)),

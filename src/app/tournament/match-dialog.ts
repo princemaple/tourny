@@ -5,6 +5,7 @@ import {FormsModule} from '@angular/forms';
 import {outcome, scoreError} from '../../../shared/results';
 import type {Game, Match, MatchInput, Side, Stage} from '../../../shared/types';
 import {Api} from '../api';
+import {I18n} from '../i18n/i18n';
 import {Icon} from '../ui/icon';
 import type {TournamentStore} from './store';
 
@@ -17,13 +18,15 @@ type GameRow = {left: number | null; right: number | null};
   template: `
     <form #f="ngForm" class="flex flex-col gap-6 p-6" (ngSubmit)="save()">
       <div>
-        <h2 id="dialog-title">{{ left.name }} v {{ right.name }}</h2>
-        <p class="text-soft">{{ data.stage.name }}, match {{ data.match.seq }}</p>
+        <h2 id="dialog-title">{{ t('match.versus', {left: left.name, right: right.name}) }}</h2>
+        <p class="text-soft">
+          {{ t('match.subtitle', {stage: data.stage.name, n: data.match.seq}) }}
+        </p>
       </div>
 
       @if (playable) {
         <section class="flex flex-col gap-3">
-          <h3>Result</h3>
+          <h3>{{ t('match.result') }}</h3>
           @if (!forfeit()) {
             @if (games().length) {
               <div class="grid grid-cols-[4rem_1fr_1fr_2.25rem] items-center gap-2">
@@ -32,7 +35,7 @@ type GameRow = {left: number | null; right: number | null};
                 <span class="truncate text-sm font-medium">{{ right.name }}</span>
                 <span></span>
                 @for (g of games(); track $index; let i = $index) {
-                  <span>Game {{ i + 1 }}</span>
+                  <span>{{ t('match.game', {n: i + 1}) }}</span>
                   <input
                     class="input text-center text-xl"
                     type="number"
@@ -40,7 +43,7 @@ type GameRow = {left: number | null; right: number | null};
                     min="0"
                     required
                     [name]="'l' + i"
-                    [attr.aria-label]="'Game ' + (i + 1) + ', ' + left.name"
+                    [attr.aria-label]="t('match.gameOf', {n: i + 1, name: left.name})"
                     [ngModel]="g.left"
                     (ngModelChange)="score(i, 'left', $event)"
                   />
@@ -51,14 +54,14 @@ type GameRow = {left: number | null; right: number | null};
                     min="0"
                     required
                     [name]="'r' + i"
-                    [attr.aria-label]="'Game ' + (i + 1) + ', ' + right.name"
+                    [attr.aria-label]="t('match.gameOf', {n: i + 1, name: right.name})"
                     [ngModel]="g.right"
                     (ngModelChange)="score(i, 'right', $event)"
                   />
                   <button
                     type="button"
                     class="btn-icon"
-                    [attr.aria-label]="'Remove game ' + (i + 1)"
+                    [attr.aria-label]="t('match.removeGame', {n: i + 1})"
                     (click)="removeGame(i)"
                   >
                     <tn-icon name="close" />
@@ -68,21 +71,21 @@ type GameRow = {left: number | null; right: number | null};
             }
             @if (canAdd()) {
               <button type="button" class="btn self-start" (click)="addGame()">
-                {{ games().length ? 'Add game' : 'Enter score' }}
+                {{ t(games().length ? 'match.addGame' : 'match.enterScore') }}
               </button>
             }
           }
           <label class="field">
-            Not played out
+            {{ t('match.notPlayed') }}
             <select
               class="input"
               name="forfeit"
               [ngModel]="forfeit()"
               (ngModelChange)="forfeit.set($event)"
             >
-              <option [ngValue]="null">No, use the score</option>
-              <option ngValue="right">{{ left.name }} wins by forfeit</option>
-              <option ngValue="left">{{ right.name }} wins by forfeit</option>
+              <option [ngValue]="null">{{ t('match.useScore') }}</option>
+              <option ngValue="right">{{ t('match.winsForfeit', {name: left.name}) }}</option>
+              <option ngValue="left">{{ t('match.winsForfeit', {name: right.name}) }}</option>
             </select>
           </label>
           <p role="status" [class.text-fault]="problem()" class="font-medium">
@@ -90,17 +93,17 @@ type GameRow = {left: number | null; right: number | null};
           </p>
         </section>
       } @else {
-        <p class="note">You can enter a result once both participants are known.</p>
+        <p class="note">{{ t('match.notYet') }}</p>
       }
 
       <section class="grid gap-3 sm:grid-cols-2">
-        <h3 class="sm:col-span-2">Time and place</h3>
+        <h3 class="sm:col-span-2">{{ t('match.when') }}</h3>
         <label class="field">
-          Starts
+          {{ t('match.starts') }}
           <input class="input" type="datetime-local" name="startAt" [(ngModel)]="startAt" />
         </label>
         <label class="field">
-          Ends
+          {{ t('match.ends') }}
           <input
             class="input"
             type="datetime-local"
@@ -110,16 +113,16 @@ type GameRow = {left: number | null; right: number | null};
           />
         </label>
         <label class="field">
-          Venue
+          {{ t('venue') }}
           <select class="input" name="venueId" [(ngModel)]="venueId">
-            <option [ngValue]="null">Not set</option>
+            <option [ngValue]="null">{{ t('match.noVenue') }}</option>
             @for (v of venues; track v.id) {
               <option [ngValue]="v.id">{{ v.name }}</option>
             }
           </select>
         </label>
         <label class="field">
-          Best of
+          {{ t('bestOf') }}
           <input
             class="input"
             type="number"
@@ -135,15 +138,18 @@ type GameRow = {left: number | null; right: number | null};
       </section>
 
       <div class="flex justify-end gap-2">
-        <button type="button" class="btn" (click)="ref.close()">Cancel</button>
+        <button type="button" class="btn" (click)="ref.close()">{{ t('cancel') }}</button>
         <button class="btn btn-main" [disabled]="f.invalid || !!problem() || api.busy()">
-          Save match
+          {{ t('match.save') }}
         </button>
       </div>
     </form>
   `,
 })
 export class MatchDialog {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   protected readonly data = inject<MatchDialogData>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
   protected readonly api = inject(Api);
@@ -174,18 +180,23 @@ export class MatchDialog {
     games: this.forfeit() ? [] : this.#complete(),
   }));
   readonly #outcome = computed(() => outcome(this.#edited(), this.data.stage.type));
-  protected readonly problem = computed(() => scoreError(this.#edited(), this.data.stage.type));
+  protected readonly problem = computed(() => {
+    const found = scoreError(this.#edited(), this.data.stage.type);
+    return found && this.i18n.problem(found.code, found.params);
+  });
   protected readonly canAdd = computed(
     () => this.games().length < this.bestOf() && this.#outcome().state !== 'done',
   );
   protected readonly summary = computed(() => {
     const {state, winner, score} = this.#outcome();
     const tally = `${score.left}–${score.right}`;
-    if (state === 'ready') return 'No result yet.';
-    if (state === 'live') return `Still playing, ${tally} in games.`;
-    if (!winner) return `Drawn, ${tally} in games.`;
+    if (state === 'ready') return this.t('match.none');
+    if (state === 'live') return this.t('match.live', {score: tally});
+    if (!winner) return this.t('match.drawn', {score: tally});
     const name = winner === 'left' ? this.left.name : this.right.name;
-    return this.forfeit() ? `${name} wins by forfeit.` : `${name} wins, ${tally} in games.`;
+    return this.forfeit()
+      ? this.t('match.winsForfeit', {name})
+      : this.t('match.wins', {name, score: tally});
   });
 
   protected addGame() {

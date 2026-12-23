@@ -54,4 +54,7 @@ Vite in one project.
 - A later stage is filled with places, such as "1st in Group A", so it can be drawn and scheduled
   before the stage before it is played. Names follow as each group finishes, and corrections carry on
   into later stages.
+- The app speaks nine languages (`src/app/i18n/`). It follows the browser and falls back to English.
+  Each one is loaded only when used. To add a text, put it in `en.ts` (or `shared/errors.ts` for the
+  API) and translate it in the other files; the build fails if one is missing.
 - Byes never become matches; the participant starts a round later.

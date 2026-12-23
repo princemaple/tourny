@@ -1,5 +1,6 @@
 import {computed, inject, Injectable, signal} from '@angular/core';
 
+import {I18n} from './i18n/i18n';
 import {Dialogs} from './ui/dialogs';
 import {Toaster} from './ui/toasts';
 
@@ -16,11 +17,17 @@ export class ApiError extends Error {
 export class Api {
   readonly #dialogs = inject(Dialogs);
   readonly #toaster = inject(Toaster);
+  readonly #i18n = inject(I18n);
   readonly #writes = signal(0);
   readonly busy = computed(() => this.#writes() > 0);
 
   get<T>(path: string): Promise<T> {
     return this.#send<T>('GET', path);
+  }
+
+  /** Like `change`, but leaves showing the error to the caller. */
+  post<T>(path: string, body: unknown): Promise<T> {
+    return this.#send<T>('POST', path, body);
   }
 
   /**
@@ -35,9 +42,9 @@ export class Api {
       } catch (e) {
         if (!(e instanceof ApiError && e.status === 409)) throw e;
         const sure = await this.#dialogs.confirm({
-          title: 'Delete recorded results?',
+          title: this.#i18n.t('app.loseTitle'),
           text: e.message,
-          action: 'Delete results',
+          action: this.#i18n.t('app.loseAction'),
           danger: true,
         });
         return sure ? await this.#send<T>(method, `${path}?force=1`, body) : null;
@@ -59,14 +66,11 @@ export class Api {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
-      throw new ApiError("Can't reach the server. Check your connection and try again.", 0);
+      throw new ApiError(this.#i18n.t('app.offline'), 0);
     }
     const json = await res.json().catch(() => null);
     if (!res.ok || json === null) {
-      throw new ApiError(
-        json?.error ?? 'The server did not answer properly. Try again.',
-        res.status,
-      );
+      throw new ApiError(this.#i18n.problem(json?.code, json?.params, json?.error), res.status);
     }
     return json as T;
   }

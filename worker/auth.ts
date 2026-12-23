@@ -1,11 +1,11 @@
 import {Hono} from 'hono';
 import type {Context, MiddlewareHandler} from 'hono';
 import {deleteCookie, getCookie, setCookie} from 'hono/cookie';
-import {HTTPException} from 'hono/http-exception';
 
 import type {User} from '../shared/types.ts';
+import {signInEmail} from './email.ts';
 import type {App} from './env.ts';
-import {invalid} from './errors.ts';
+import {AppError, invalid} from './errors.ts';
 import {object, text} from './validate.ts';
 
 const SESSION_DAYS = 30;
@@ -33,7 +33,7 @@ export const session: MiddlewareHandler<App> = async (c, next) => {
   if (!['GET', 'HEAD'].includes(c.req.method) && origin) {
     const host = c.req.header('host') ?? new URL(c.req.url).host;
     if (URL.parse(origin)?.host !== host) {
-      throw new HTTPException(403, {message: 'Requests from other sites are not allowed.'});
+      throw new AppError(403, 'crossSite');
     }
   }
 
@@ -52,7 +52,7 @@ export const session: MiddlewareHandler<App> = async (c, next) => {
 
 export function requireUser(c: Context<App>): User {
   const user = c.get('user');
-  if (!user) throw new HTTPException(401, {message: 'Sign in to continue.'});
+  if (!user) throw new AppError(401, 'signIn');
   return user;
 }
 
@@ -78,9 +78,11 @@ export const auth = new Hono<App>()
   .get('/session', c => c.json({user: c.get('user'), methods: methods(c)}))
 
   .post('/email', async c => {
-    if (!methods(c).email) throw invalid('Signing in by email is not set up.');
-    const email = text(object(await c.req.json())['email'], 'Email', 254).toLowerCase();
-    if (!EMAIL.test(email)) throw invalid('Enter a valid email address.');
+    if (!methods(c).email) throw invalid('emailOff');
+    const input = object(await c.req.json());
+    const email = text(input['email'], 'Email', 254).toLowerCase();
+    const lang = String(input['lang']);
+    if (!EMAIL.test(email)) throw invalid('badEmail');
 
     const ip = c.req.header('cf-connecting-ip') ?? 'local';
     const since = now() - LINK_MINUTES * 60;
@@ -91,7 +93,7 @@ export const auth = new Hono<App>()
       .bind(email, ip, since)
       .first<{email: number; ip: number}>();
     if (recent!.email >= MAX_LINKS_PER_EMAIL || recent!.ip >= MAX_LINKS_PER_IP) {
-      throw new HTTPException(429, {message: 'Too many sign-in links. Try again in 15 minutes.'});
+      throw new AppError(429, 'tooManyLinks');
     }
 
     const token = newToken();
@@ -112,9 +114,7 @@ export const auth = new Hono<App>()
     await c.env.EMAIL!.send({
       to: email,
       from: {email: c.env.EMAIL_FROM!, name: 'Tourny'},
-      subject: 'Sign in to Tourny',
-      text: `Open this link to sign in to Tourny:\n\n${link}\n\nIt works once, for ${LINK_MINUTES} minutes. If you didn't ask for it, ignore this email.`,
-      html: `<p><a href="${link}">Sign in to Tourny</a></p><p>The link works once, for ${LINK_MINUTES} minutes. If you didn't ask for it, ignore this email.</p>`,
+      ...signInEmail(lang, link, LINK_MINUTES),
     });
     return c.json({});
   })
@@ -127,7 +127,7 @@ export const auth = new Hono<App>()
     )
       .bind(await hash(token), now() - LINK_MINUTES * 60)
       .first<{email: string}>();
-    if (!row) throw invalid('This sign-in link has expired or was already used.');
+    if (!row) throw invalid('linkExpired');
 
     const user = await c.env.DB.prepare(
       `INSERT INTO user (id, email) VALUES (?, ?)

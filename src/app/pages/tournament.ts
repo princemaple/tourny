@@ -4,7 +4,7 @@ import {RouterLink} from '@angular/router';
 
 import {isComplete} from '../../../shared/results';
 import {champion} from '../../../shared/standings';
-import {formatDates} from '../format';
+import {I18n} from '../i18n/i18n';
 import {CalendarView} from '../tournament/calendar-view';
 import {SetupView} from '../tournament/setup-view';
 import {StageView} from '../tournament/stage-view';
@@ -19,37 +19,41 @@ const REFRESH_MS = 30_000;
   providers: [TournamentStore],
   template: `
     @if (store.error(); as text) {
-      <h1>Can't open this tournament</h1>
+      <h1>{{ t('tour.cantOpen') }}</h1>
       <p class="mt-4">
-        {{ text }} If someone sent you the link, ask them whether it is shared.
-        <a class="link" routerLink="/">Your tournaments</a>
+        {{ text }} {{ t('tour.askShared') }}
+        <a class="link" routerLink="/">{{ t('yourTournaments') }}</a>
       </p>
-    } @else if (store.tournament(); as t) {
+    } @else if (store.tournament(); as item) {
       <header class="mb-8 flex flex-col gap-4">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="min-w-0">
-            <h1>{{ t.name }}</h1>
+            <h1>{{ item.name }}</h1>
             <p class="text-soft mt-1 text-lg">{{ dates() }}</p>
           </div>
-          @if (t.isOwner) {
+          @if (item.isOwner) {
             <div class="flex flex-wrap items-center gap-2">
-              @if (t.isPublic) {
-                <button type="button" class="btn" (click)="copyLink()">Copy link</button>
+              @if (item.isPublic) {
+                <button type="button" class="btn" (click)="copyLink()">
+                  {{ t('tour.copyLink') }}
+                </button>
               }
-              <button type="button" class="btn" (click)="share(!t.isPublic)">
-                {{ t.isPublic ? 'Stop sharing' : 'Share' }}
+              <button type="button" class="btn" (click)="share(!item.isPublic)">
+                {{ t(item.isPublic ? 'tour.unshare' : 'tour.share') }}
               </button>
-              <a class="btn" [routerLink]="['/tournaments', t.id, 'edit']">Edit</a>
+              <a class="btn" [routerLink]="['/tournaments', item.id, 'edit']">{{
+                t('tour.edit')
+              }}</a>
             </div>
           }
         </div>
         @if (winner(); as name) {
           <p class="bg-ball font-sign self-start px-4 py-2 text-2xl font-semibold">
-            {{ name }} wins the tournament
+            {{ t('tour.winner', {name}) }}
           </p>
         }
-        @if (t.description) {
-          <p class="max-w-prose whitespace-pre-line">{{ t.description }}</p>
+        @if (item.description) {
+          <p class="max-w-prose whitespace-pre-line">{{ item.description }}</p>
         }
         @if (meta().length) {
           <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 self-start">
@@ -61,7 +65,10 @@ const REFRESH_MS = 30_000;
         }
       </header>
 
-      <nav class="border-court mb-8 flex gap-1 overflow-x-auto border-b-4" aria-label="Tournament">
+      <nav
+        class="border-court mb-8 flex gap-1 overflow-x-auto border-b-4"
+        [attr.aria-label]="t('tour.nav')"
+      >
         @for (tab of tabs(); track tab.id) {
           <a
             class="font-sign px-4 py-2 text-xl font-semibold whitespace-nowrap -outline-offset-3"
@@ -91,11 +98,14 @@ const REFRESH_MS = 30_000;
         }
       }
     } @else {
-      <p role="status">Loading…</p>
+      <p role="status">{{ t('loading') }}</p>
     }
   `,
 })
 export class TournamentPage {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   readonly id = input.required<string>();
   readonly tab = input<string>();
 
@@ -104,7 +114,7 @@ export class TournamentPage {
 
   protected readonly dates = computed(() => {
     const t = this.store.tournament()!;
-    return formatDates(t.startOn, t.endOn);
+    return this.i18n.dates(t.startOn, t.endOn);
   });
   protected readonly meta = computed(() => Object.entries(this.store.tournament()!.meta));
   protected readonly winner = computed(() => {
@@ -113,9 +123,9 @@ export class TournamentPage {
   });
 
   protected readonly tabs = computed(() => [
-    {id: 'participants', name: 'Participants'},
+    {id: 'participants', name: this.t('participants')},
     ...this.store.tournament()!.stages.map(s => ({id: s.id, name: s.name})),
-    {id: 'schedule', name: 'Schedule'},
+    {id: 'schedule', name: this.t('schedule')},
   ]);
   /** Opens on the stage being played, or on the participants before anything is drawn. */
   protected readonly current = computed(() => {
@@ -144,17 +154,17 @@ export class TournamentPage {
 
   protected async share(isPublic: boolean) {
     if (!(await this.store.change('PUT', 'sharing', {isPublic}))) return;
-    if (isPublic) await this.copyLink('Anyone with the link can now view it. ');
-    else this.#toaster.show('Only you can see it now.');
+    if (isPublic) await this.copyLink(`${this.t('tour.public')} `);
+    else this.#toaster.show(this.t('tour.private'));
   }
 
   protected async copyLink(prefix = '') {
     const url = `${location.origin}/tournaments/${this.id()}`;
     try {
       await navigator.clipboard.writeText(url);
-      this.#toaster.show(`${prefix}Link copied.`);
+      this.#toaster.show(prefix + this.t('tour.copied'));
     } catch {
-      this.#toaster.show(`${prefix}The link is ${url}`);
+      this.#toaster.show(prefix + this.t('tour.linkIs', {url}));
     }
   }
 }

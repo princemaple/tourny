@@ -2,9 +2,10 @@ import {Component, effect, inject, input, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {Router, RouterLink} from '@angular/router';
 
-import type {StageInput, Tournament, TournamentInput} from '../../../shared/types';
+import type {StageInput, StageType, Tournament, TournamentInput} from '../../../shared/types';
 import {Api} from '../api';
 import {STAGE_TYPES} from '../format';
+import {I18n} from '../i18n/i18n';
 import {Dialogs} from '../ui/dialogs';
 import {Icon} from '../ui/icon';
 import {Toaster} from '../ui/toasts';
@@ -17,23 +18,23 @@ type MetaRow = {key: number; label: string; value: string};
   imports: [FormsModule, RouterLink, Icon],
   template: `
     @if (error(); as text) {
-      <h1>Can't edit this tournament</h1>
-      <p class="mt-4">{{ text }} <a class="link" routerLink="/">Your tournaments</a></p>
+      <h1>{{ t('form.cantEdit') }}</h1>
+      <p class="mt-4">{{ text }} <a class="link" routerLink="/">{{ t('yourTournaments') }}</a></p>
     } @else if (model(); as m) {
       <form #f="ngForm" class="mx-auto flex max-w-3xl flex-col gap-10" (ngSubmit)="save()">
-        <h1>{{ id() ? 'Edit tournament' : 'New tournament' }}</h1>
+        <h1>{{ t(id() ? 'form.edit' : 'newTournament') }}</h1>
 
         <section class="grid gap-4 sm:grid-cols-2">
           <label class="field sm:col-span-2">
-            Name
+            {{ t('name') }}
             <input class="input" name="name" required maxlength="200" [(ngModel)]="m.name" />
           </label>
           <label class="field">
-            First day
+            {{ t('form.first') }}
             <input class="input" type="date" name="startOn" [(ngModel)]="m.startOn" />
           </label>
           <label class="field">
-            Last day
+            {{ t('form.last') }}
             <input
               class="input"
               type="date"
@@ -43,7 +44,7 @@ type MetaRow = {key: number; label: string; value: string};
             />
           </label>
           <label class="field sm:col-span-2">
-            Description
+            {{ t('description') }}
             <textarea
               class="input"
               name="description"
@@ -55,9 +56,9 @@ type MetaRow = {key: number; label: string; value: string};
 
         <section class="flex flex-col gap-4">
           <div>
-            <h2>Stages</h2>
+            <h2>{{ t('stages') }}</h2>
             <p class="text-soft max-w-prose">
-              Played in this order. Those who go through one stage are dealt into the next.
+              {{ t('form.stagesHint') }}
             </p>
           </div>
           <ol class="flex flex-col gap-4">
@@ -70,12 +71,12 @@ type MetaRow = {key: number; label: string; value: string};
             ) {
               <li class="border-court bg-court-wash border-l-4 p-4">
                 <div class="mb-3 flex items-center">
-                  <h3 class="flex-1">Stage {{ i + 1 }}</h3>
+                  <h3 class="flex-1">{{ t('form.stage', {n: i + 1}) }}</h3>
                   <button
                     type="button"
                     class="btn-icon"
                     [disabled]="first"
-                    [attr.aria-label]="'Move stage ' + (i + 1) + ' up'"
+                    [attr.aria-label]="t('form.up', {n: i + 1})"
                     (click)="move(i, -1)"
                   >
                     <tn-icon name="up" />
@@ -84,7 +85,7 @@ type MetaRow = {key: number; label: string; value: string};
                     type="button"
                     class="btn-icon"
                     [disabled]="last"
-                    [attr.aria-label]="'Move stage ' + (i + 1) + ' down'"
+                    [attr.aria-label]="t('form.down', {n: i + 1})"
                     (click)="move(i, 1)"
                   >
                     <tn-icon name="down" />
@@ -93,7 +94,7 @@ type MetaRow = {key: number; label: string; value: string};
                     type="button"
                     class="btn-icon"
                     [disabled]="first && last"
-                    [attr.aria-label]="'Remove stage ' + (i + 1)"
+                    [attr.aria-label]="t('form.remove', {n: i + 1})"
                     (click)="remove(i)"
                   >
                     <tn-icon name="close" />
@@ -101,26 +102,26 @@ type MetaRow = {key: number; label: string; value: string};
                 </div>
                 <div class="grid gap-4 sm:grid-cols-2">
                   <label class="field">
-                    Name
+                    {{ t('name') }}
                     <input
                       class="input"
                       required
                       maxlength="100"
-                      placeholder="Group stage"
+                      [placeholder]="t('form.stageName')"
                       [name]="'stage-name-' + s.key"
                       [(ngModel)]="s.name"
                     />
                   </label>
                   <label class="field">
-                    Format
+                    {{ t('format') }}
                     <select class="input" [name]="'stage-type-' + s.key" [(ngModel)]="s.type">
-                      @for (type of types; track type[0]) {
-                        <option [value]="type[0]">{{ type[1] }}</option>
+                      @for (type of types; track type) {
+                        <option [value]="type">{{ typeName(type) }}</option>
                       }
                     </select>
                   </label>
                   <label class="field">
-                    Best of
+                    {{ t('bestOf') }}
                     <input
                       class="input"
                       type="number"
@@ -131,10 +132,10 @@ type MetaRow = {key: number; label: string; value: string};
                       [name]="'stage-best-' + s.key"
                       [(ngModel)]="s.bestOf"
                     />
-                    <small>Games per match. You can change it for a single match later.</small>
+                    <small>{{ t('form.bestOfHint') }}</small>
                   </label>
                   <label class="field">
-                    Go through per group
+                    {{ t('form.through') }}
                     <input
                       class="input"
                       type="number"
@@ -144,40 +145,42 @@ type MetaRow = {key: number; label: string; value: string};
                       [name]="'stage-win-' + s.key"
                       [(ngModel)]="s.winnerCount"
                     />
-                    <small>For new groups. You can change it for each group later.</small>
+                    <small>{{ t('form.throughHint') }}</small>
                   </label>
                 </div>
               </li>
             }
           </ol>
-          <button type="button" class="btn self-start" (click)="addStage()">Add stage</button>
+          <button type="button" class="btn self-start" (click)="addStage()">
+            {{ t('form.addStage') }}
+          </button>
         </section>
 
         <section class="flex flex-col gap-4">
           <div>
-            <h2>Extra info</h2>
-            <p class="text-soft">Anything participants should know, such as fees or contacts.</p>
+            <h2>{{ t('form.info') }}</h2>
+            <p class="text-soft">{{ t('form.infoHint') }}</p>
           </div>
           @for (row of meta(); track row.key; let i = $index) {
             <div class="flex items-end gap-2">
               <label class="field flex-1">
-                Label
+                {{ t('form.label') }}
                 <input
                   class="input"
                   required
                   maxlength="100"
-                  placeholder="Entry fee"
+                  [placeholder]="t('form.labelExample')"
                   [name]="'meta-label-' + row.key"
                   [(ngModel)]="row.label"
                 />
               </label>
               <label class="field flex-2">
-                Value
+                {{ t('form.value') }}
                 <input
                   class="input"
                   required
                   maxlength="1000"
-                  placeholder="$20 per team"
+                  [placeholder]="t('form.valueExample')"
                   [name]="'meta-value-' + row.key"
                   [(ngModel)]="row.value"
                 />
@@ -185,25 +188,27 @@ type MetaRow = {key: number; label: string; value: string};
               <button
                 type="button"
                 class="btn-icon"
-                [attr.aria-label]="'Remove ' + (row.label || 'info')"
+                [attr.aria-label]="t('form.removeInfo', {name: row.label || t('form.info')})"
                 (click)="removeMeta(i)"
               >
                 <tn-icon name="close" />
               </button>
             </div>
           }
-          <button type="button" class="btn self-start" (click)="addMeta()">Add info</button>
+          <button type="button" class="btn self-start" (click)="addMeta()">
+            {{ t('form.addInfo') }}
+          </button>
         </section>
 
         <div class="border-line flex flex-wrap gap-2 border-t pt-6">
           <button class="btn btn-main" [disabled]="f.invalid || api.busy()">
-            {{ id() ? 'Save changes' : 'Create tournament' }}
+            {{ t(id() ? 'form.save' : 'form.create') }}
           </button>
-          <a class="btn" [routerLink]="id() ? ['/tournaments', id()] : '/'">Cancel</a>
+          <a class="btn" [routerLink]="id() ? ['/tournaments', id()] : '/'">{{ t('cancel') }}</a>
           @if (id()) {
             <span class="flex-1"></span>
             <button type="button" class="btn btn-danger" (click)="deleteAll()">
-              Delete tournament
+              {{ t('form.delete') }}
             </button>
           }
         </div>
@@ -212,6 +217,9 @@ type MetaRow = {key: number; label: string; value: string};
   `,
 })
 export class TournamentForm {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   readonly id = input<string>();
 
   protected readonly api = inject(Api);
@@ -220,7 +228,8 @@ export class TournamentForm {
   readonly #toaster = inject(Toaster);
   #key = 0;
 
-  protected readonly types = Object.entries(STAGE_TYPES);
+  protected readonly types = STAGE_TYPES;
+  protected readonly typeName = (type: StageType) => this.t(`type.${type}`);
   protected readonly error = signal<string | null>(null);
   protected readonly model = signal<Omit<TournamentInput, 'stages' | 'meta'> | null>(null);
   protected readonly stages = signal<StageRow[]>([]);
@@ -238,7 +247,7 @@ export class TournamentForm {
     }
     try {
       const t = await this.api.get<Tournament>(`/tournaments/${id}`);
-      if (!t.isOwner) return this.error.set('Only its organiser can edit it.');
+      if (!t.isOwner) return this.error.set(this.t('form.notOwner'));
       this.stages.set(
         t.stages.map(({id, name, type, bestOf, winnerCount}) => ({
           key: ++this.#key,
@@ -308,13 +317,13 @@ export class TournamentForm {
 
   protected async deleteAll() {
     const sure = await this.#dialogs.confirm({
-      title: `Delete ${this.model()!.name}?`,
-      text: 'This deletes the tournament with all its participants, matches and results. You cannot undo it.',
-      action: 'Delete tournament',
+      title: this.t('form.deleteTitle', {name: this.model()!.name}),
+      text: this.t('form.deleteText'),
+      action: this.t('form.delete'),
       danger: true,
     });
     if (sure && (await this.api.change('DELETE', `/tournaments/${this.id()}`))) {
-      this.#toaster.show('Tournament deleted');
+      this.#toaster.show(this.t('form.deleted'));
       await this.#router.navigateByUrl('/');
     }
   }
