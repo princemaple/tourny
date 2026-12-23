@@ -9,7 +9,7 @@ import * as entrypoint from './worker/index.ts' with {type: 'cf-worker'};
 const DATABASE_ID = '776853e0-2ed2-4c94-96bb-7bf44a08075c';
 const DOMAIN = 'tourny.pochen.me';
 const EMAIL_FROM = '';
-const GITHUB_CLIENT_ID = '056a9491a0104b59141a';
+const GITHUB_CLIENT_ID = 'Ov23liLrfJia1s2ZbZ1U';
 
 export default defineConfig(({mode}) => ({
   worker: {
