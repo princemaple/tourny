@@ -18,4 +18,5 @@ const app = new Hono<App>()
     return c.json(new AppError(500, 'unexpected'), 500);
   });
 
+export {LiveRoom} from './live.ts';
 export default app;

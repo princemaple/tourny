@@ -20,6 +20,8 @@ export default defineConfig(({mode}) => ({
     domains: DOMAIN ? [DOMAIN] : [],
     observability: {logs: {enabled: true}},
     assets: {notFoundHandling: 'single-page-application', runWorkerFirst: ['/api/*']},
+    // Sends live scores to viewers; see worker/live.ts.
+    exports: {LiveRoom: {type: 'durable-object', storage: 'sqlite'}},
     env: {
       DB: bindings.d1({name: 'tourny', id: DATABASE_ID}),
       EMAIL: !!EMAIL_FROM && bindings.sendEmail(),

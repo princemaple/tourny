@@ -46,6 +46,17 @@ export const routes: Routes = [
     title: 'form.edit' satisfies Key,
     loadComponent: () => import('./pages/tournament-form').then(m => m.TournamentForm),
   },
+  {
+    path: 'tournaments/:id/matches/:matchId/score',
+    canActivate: [signedIn],
+    title: 'score.title' satisfies Key,
+    loadComponent: () => import('./pages/scoring').then(m => m.Scoring),
+  },
+  {
+    path: 'tournaments/:id/screen',
+    title: 'screen.open' satisfies Key,
+    loadComponent: () => import('./pages/screen').then(m => m.Screen),
+  },
   // Shared tournaments open without signing in.
   {
     path: 'tournaments/:id',

@@ -218,6 +218,15 @@ import {Rich} from '../i18n/rich';
           <dd><tn-rich key="guide.sheetsText" /></dd>
         </dl>
       </section>
+      <section id="scoring">
+        <h2>{{ t('guide.scoring') }}</h2>
+        <p><tn-rich key="guide.scoring1" /></p>
+        <p><tn-rich key="guide.scoring2" /></p>
+        <p><tn-rich key="guide.scoring3" /></p>
+        <p><tn-rich key="guide.scoring4" /></p>
+        <p><tn-rich key="guide.scoring5" /></p>
+      </section>
+
       <section id="careful">
         <h2>{{ t('guide.careful') }}</h2>
         <p><tn-rich key="guide.careful0" /></p>
@@ -244,6 +253,7 @@ export class Guide {
     ['upper-lower', 'type.upper_lower'],
     ['full', 'guide.fullShort'],
     ['running', 'guide.running'],
+    ['scoring', 'guide.scoring'],
     ['careful', 'guide.careful'],
   ];
 

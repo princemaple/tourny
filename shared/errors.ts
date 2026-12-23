@@ -25,6 +25,8 @@ export const ERRORS = {
   needStart: 'Set a start time as well as an end time.',
   endsBeforeStart: 'The match ends before it starts.',
 
+  maxBelowTarget: "The maximum can't be lower than the points to win.",
+
   stageTwice: 'A stage is listed twice.',
   enterName: 'Enter at least one name.',
   maxParticipants: 'A tournament can have {max} participants at most.',

@@ -4,6 +4,30 @@ export type Side = 'left' | 'right';
 
 export type Game = {left: number; right: number};
 
+export type Sport = 'badminton' | 'table_tennis' | 'tennis' | 'basketball' | 'other';
+
+/** A match scored point by point: the rules it is played by, and every tap so far. */
+export type Live = {
+  sport: Sport;
+  /** Who serves first. */
+  first: Side;
+  /** Badminton, table tennis and others: points that win a game, when two ahead. */
+  to: number;
+  /** The score at which the next point wins without being two ahead, or null for no limit. */
+  max: number | null;
+  /** Tennis: at deuce the next point wins. */
+  noAd: boolean;
+  /** Tennis: a tiebreak to 10 takes the place of the deciding set. */
+  superTiebreak: boolean;
+  /** Basketball: 4 quarters or 2 halves. */
+  periods: number;
+  /** See `LOG` in scoring.ts. */
+  log: string;
+};
+
+/** What viewers are sent: new taps in one match, or that anything else is different. */
+export type LiveMessage = {type: 'taps'; matchId: string; live: Live} | {type: 'changed'};
+
 export type MatchFeed = {matchId: string; take: 'winner' | 'loser'};
 /** A finishing place (1 is best) in a group of an earlier stage, whoever ends up there. */
 export type Place = {groupId: string; rank: number};
@@ -30,6 +54,8 @@ export type Match = {
   games: Game[];
   /** The side that gave up the match, if it was not played out. */
   forfeit: Side | null;
+  /** Null when the result was entered directly. The games it finished are in `games` too. */
+  live: Live | null;
   /** Local wall-clock time at the venue, `YYYY-MM-DDTHH:mm`. */
   startAt: string | null;
   endAt: string | null;
@@ -112,7 +138,7 @@ export type TournamentInput = Pick<
 > & {stages: StageInput[]};
 
 export type MatchInput = Partial<
-  Pick<Match, 'games' | 'forfeit' | 'bestOf' | 'startAt' | 'endAt' | 'venueId'>
+  Pick<Match, 'games' | 'forfeit' | 'live' | 'bestOf' | 'startAt' | 'endAt' | 'venueId'>
 >;
 
 export type ScheduleInput = {

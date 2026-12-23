@@ -5,11 +5,13 @@ import type {ErrorCode, Problem} from '../shared/errors.ts';
 import {generateMatches} from '../shared/generate.ts';
 import type {Params} from '../shared/message.ts';
 import {hasResult, scoreError} from '../shared/results.ts';
+import {sameGames, scoreboard} from '../shared/scoring.ts';
 import {dealIntoGroups, groupSize, placesThrough, settle} from '../shared/standings.ts';
 import type {Group, Match, Place, Stage, Tournament} from '../shared/types.ts';
 import {requireUser} from './auth.ts';
 import type {App} from './env.ts';
 import {AppError, invalid, notFound} from './errors.ts';
+import {room, tell} from './live.ts';
 import * as store from './store.ts';
 import * as check from './validate.ts';
 
@@ -33,7 +35,11 @@ async function owned(c: Context<App>): Promise<Tournament> {
 
 /** Every change answers with the whole tournament, so the client never has to merge anything. */
 async function commit(c: Context<App>, id: string, statements: D1PreparedStatement[]) {
-  if (statements.length) await c.env.DB.batch(statements);
+  if (statements.length) {
+    await c.env.DB.batch(statements);
+    tell(c, id, {type: 'changed'});
+  }
+
   return c.json(await store.loadTournament(c.env.DB, id, c.get('user')!.id));
 }
 
@@ -93,6 +99,16 @@ export const tournaments = new Hono<App>()
     c.json(await store.loadTournament(c.env.DB, c.req.param('id'), c.get('user')?.id ?? null)),
   )
 
+  /** Live scores, over a WebSocket. */
+  .get('/:id/live', async c => {
+    if (c.req.header('upgrade') !== 'websocket') return c.body(null, 426);
+    const id = c.req.param('id');
+    if (!(await store.maySee(c.env.DB, id, c.get('user')?.id ?? null))) {
+      throw notFound('Tournament');
+    }
+    return room(id).fetch(c.req.raw);
+  })
+
   .put('/:id', async c => {
     const t = await owned(c);
     const input = check.tournamentInput(await c.req.json());
@@ -119,15 +135,18 @@ export const tournaments = new Hono<App>()
   .delete('/:id', async c => {
     const t = await owned(c);
     await c.env.DB.prepare('DELETE FROM tournament WHERE id = ?').bind(t.id).run();
+    c.executionCtx.waitUntil(room(t.id).closeAll());
     return c.json({});
   })
 
   .put('/:id/sharing', async c => {
     const t = await owned(c);
     const isPublic = (await body(c))['isPublic'] === true;
-    return commit(c, t.id, [
-      c.env.DB.prepare('UPDATE tournament SET is_public = ? WHERE id = ?').bind(+isPublic, t.id),
-    ]);
+    await c.env.DB.prepare('UPDATE tournament SET is_public = ? WHERE id = ?')
+      .bind(+isPublic, t.id)
+      .run();
+    if (!isPublic) c.executionCtx.waitUntil(room(t.id).closeAll());
+    return commit(c, t.id, []);
   })
 
   .post('/:id/participants', async c => {
@@ -368,22 +387,43 @@ export const tournaments = new Hono<App>()
   })
 
   .put('/:id/matches/:mid', async c => {
-    const t = await owned(c);
     const id = c.req.param('mid');
+    const input = check.matchInput(await c.req.json());
+    if (input.live && Object.keys(input).length === 1) {
+      const user = requireUser(c);
+      if (await store.saveTaps(c.env.DB, c.req.param('id'), id, user.id, input.live)) {
+        tell(c, c.req.param('id'), {type: 'taps', matchId: id, live: input.live});
+        return c.json({});
+      }
+    }
+    const t = await owned(c);
     const s = t.stages.find(stage => stage.matches.some(m => m.id === id));
     if (!s) throw notFound('Match');
 
     const before = find(s.matches, id, 'Match');
-    const after = {...before, ...check.matchInput(await c.req.json())};
+    const after = {...before, ...input};
     check.checkBestOf(after.bestOf, s.type);
     check.checkTimes(after.startAt, after.endAt);
     if (after.venueId) find(t.venues, after.venueId, 'Venue');
+    if (input.live) {
+      after.games = scoreboard(input.live, after.bestOf).games;
+      after.forfeit = null;
+    }
     if (after.forfeit) after.games = [];
+    // A result entered directly replaces the taps, unless it says the same.
+    if (after.live && !sameGames(scoreboard(after.live, after.bestOf).games, after.games)) {
+      after.live = null;
+    }
+    if (after.forfeit) after.live = null;
+
     const problem = scoreError(after, s.type);
     if (problem) throw invalid(problem.code, problem.params);
 
     const matches = s.matches.map(m => (m === before ? after : m));
-    return commitStages(c, t, 'loseNext', withStage(t, s, {matches}), [], before);
+    const response = await commitStages(c, t, 'loseNext', withStage(t, s, {matches}), [], before);
+    // Viewers see the winning point at once, and the rest of the tournament a moment later.
+    if (input.live) tell(c, t.id, {type: 'taps', matchId: id, live: input.live});
+    return response;
   });
 
 async function assign(

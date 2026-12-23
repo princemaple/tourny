@@ -1,9 +1,9 @@
-import {computed, inject, Injectable, signal} from '@angular/core';
+import {computed, DestroyRef, inject, Injectable, signal} from '@angular/core';
 
 import {clashes} from '../../../shared/schedule';
 import {placesThrough, samePlace, settle} from '../../../shared/standings';
-import type {Match, Place, Side, Stage, Tournament} from '../../../shared/types';
-import {Api} from '../api';
+import type {LiveMessage, Match, Place, Side, Stage, Tournament} from '../../../shared/types';
+import {Api, ApiError} from '../api';
 import {I18n} from '../i18n/i18n';
 
 /** The tournament on screen. Provided per page. */
@@ -30,9 +30,87 @@ export class TournamentStore {
       this.tournament.set(await this.#api.get<Tournament>(`/tournaments/${id}`));
       this.error.set(null);
     } catch (e) {
+      const gone = e instanceof ApiError && e.status === 404;
+      if (gone) this.tournament.set(null);
       // Keep showing what we have when a background refresh fails.
-      if (this.tournament()?.id !== id) this.error.set((e as Error).message);
+      if (gone || this.tournament()?.id !== id) this.error.set((e as Error).message);
     }
+  }
+
+  /** False while live scores can't be received. Then it helps to load every now and then. */
+  readonly following = signal(false);
+  readonly #destroyRef = inject(DestroyRef);
+
+  /** Receives live scores for as long as the page is open, and connects again when cut off. */
+  follow(id: string) {
+    let socket: WebSocket | undefined;
+    let ended = false;
+    let failures = 0;
+    let heard = 0;
+    let reload: ReturnType<typeof setTimeout> | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+
+    const connect = () => {
+      socket = new WebSocket(
+        `${location.origin.replace(/^http/, 'ws')}/api/tournaments/${id}/live`,
+      );
+      socket.onopen = () => {
+        heard = Date.now();
+        this.following.set(true);
+        // Something may have been missed in between.
+        if (failures) void this.load(id);
+        failures = 0;
+      };
+      socket.onmessage = ({data}) => {
+        heard = Date.now();
+        if (data === 'pong') return;
+        const message = JSON.parse(data) as LiveMessage;
+        if (message.type === 'taps') this.#setTaps(message.matchId, message.live);
+        else {
+          // Spread out, so that a hall full of phones doesn't ask in the same instant.
+          clearTimeout(reload);
+          reload = setTimeout(() => void this.load(id), 200 + Math.random() * 1300);
+        }
+      };
+      socket.onclose = () => {
+        this.following.set(false);
+        if (ended) return;
+        // Closed on purpose, for example because it is no longer shared.
+        if (!failures) void this.load(id);
+        const wait = Math.min(30_000, 1000 * 2 ** failures++);
+        retry = setTimeout(connect, wait * (0.5 + Math.random()));
+      };
+    };
+    connect();
+
+    // A connection can die without being closed, for example when the Wi-Fi changes.
+    const ping = setInterval(() => {
+      if (socket?.readyState !== WebSocket.OPEN) return;
+      if (Date.now() - heard > 70_000) socket.close();
+      else socket.send('ping');
+    }, 30_000);
+
+    this.#destroyRef.onDestroy(() => {
+      ended = true;
+      clearInterval(ping);
+      clearTimeout(reload);
+      clearTimeout(retry);
+      socket?.close();
+    });
+  }
+
+  #setTaps(matchId: string, live: Match['live']) {
+    this.tournament.update(
+      t =>
+        t && {
+          ...t,
+          stages: t.stages.map(s =>
+            s.matches.some(m => m.id === matchId)
+              ? {...s, matches: s.matches.map(m => (m.id === matchId ? {...m, live} : m))}
+              : s,
+          ),
+        },
+    );
   }
 
   /** `path` is relative to the tournament. Resolves to false when nothing changed. */

@@ -1,6 +1,7 @@
 import {Component, computed, inject, input} from '@angular/core';
 
 import {indexMatches, matchState} from '../../../shared/results';
+import {scoreboard} from '../../../shared/scoring';
 import type {Match, Side, Stage} from '../../../shared/types';
 import {timeRange} from '../format';
 import {I18n} from '../i18n/i18n';
@@ -32,6 +33,11 @@ import {TournamentStore} from './store';
           <span class="font-sign text-lg tabular-nums" [class.text-soft]="!row.won">{{
             row.score
           }}</span>
+          @if (row.live) {
+            <span class="font-sign bg-ball min-w-7 px-1 text-center text-lg tabular-nums">{{
+              row.live
+            }}</span>
+          }
         </div>
       }
       <div class="border-line text-soft flex h-6 items-center gap-2 border-t px-2 text-xs">
@@ -74,7 +80,15 @@ export class MatchCard {
   );
   protected readonly clash = computed(() => this.store.clashes().has(this.match().id));
 
+  /** The game being played right now, when the match is scored point by point. */
+  readonly #playing = computed(() => {
+    const {live, bestOf} = this.match();
+    const board = live?.log ? scoreboard(live, bestOf) : null;
+    return board && !board.done ? board : null;
+  });
+
   protected readonly rows = computed(() => {
+    const playing = this.#playing();
     const m = this.match();
     const {state, winner, score} = this.state();
     return (['left', 'right'] as Side[]).map(side => {
@@ -89,6 +103,9 @@ export class MatchCard {
         won,
         lost: state === 'done' && !!winner && !won,
         score: shown,
+        live:
+          playing &&
+          [playing.set?.[side], playing.points[side]].filter(v => v !== undefined).join(' · '),
       };
     });
   });

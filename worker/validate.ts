@@ -1,9 +1,13 @@
+import {LOG, SPORTS} from '../shared/scoring.ts';
 import type {
   Game,
+  Live,
   MatchInput,
   Place,
   ScheduleInput,
   ScheduleRule,
+  Side,
+  Sport,
   StageInput,
   StageType,
   TournamentInput,
@@ -118,6 +122,32 @@ function game(v: unknown): Game {
   return {left: int(g['left'], 'Score', 0, 99_999), right: int(g['right'], 'Score', 0, 99_999)};
 }
 
+function live(v: unknown): Live {
+  const l = object(v, 'Scoring');
+  const sport = l['sport'] as Sport;
+  const first = l['first'] as Side;
+  const log = l['log'];
+  const wrong = (label: string) => invalid('invalidValue', {label});
+  if (!SPORTS.includes(sport)) throw wrong('Sport');
+  if (first !== 'left' && first !== 'right') throw wrong('First server');
+  if (typeof log !== 'string' || !LOG.test(log)) throw wrong('Scoring');
+  const to = int(l['to'], 'Points to win', 1, 999);
+  const max = optional(l['max'], n => int(n, 'Maximum points', 1, 999));
+  if (max !== null && max < to) throw invalid('maxBelowTarget');
+  const periods = int(l['periods'], 'Periods', 2, 4);
+  if (periods % 2) throw wrong('Periods');
+  return {
+    sport,
+    first,
+    to,
+    max,
+    noAd: l['noAd'] === true,
+    superTiebreak: l['superTiebreak'] === true,
+    periods,
+    log,
+  };
+}
+
 export function matchInput(v: unknown): MatchInput {
   const m = object(v);
   const input: MatchInput = {};
@@ -128,6 +158,7 @@ export function matchInput(v: unknown): MatchInput {
     }
     input.forfeit = m['forfeit'] as MatchInput['forfeit'];
   }
+  if ('live' in m) input.live = optional(m['live'], live);
   if ('bestOf' in m) input.bestOf = bestOf(m['bestOf']);
   if ('startAt' in m) input.startAt = optional(m['startAt'], d => dateTime(d, 'Start time'));
   if ('endAt' in m) input.endAt = optional(m['endAt'], d => dateTime(d, 'End time'));

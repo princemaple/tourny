@@ -25,9 +25,9 @@ export class Api {
     return this.#send<T>('GET', path);
   }
 
-  /** Like `change`, but leaves showing the error to the caller. */
-  post<T>(path: string, body: unknown): Promise<T> {
-    return this.#send<T>('POST', path, body);
+  /** Like `change`, but leaves dealing with errors to the caller. */
+  request<T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<T> {
+    return this.#send<T>(method, path, body);
   }
 
   /**

@@ -23,7 +23,7 @@ export class Session {
   }
 
   async verify(token: string) {
-    const {user} = await this.#api.post<{user: User}>('/auth/verify', {token});
+    const {user} = await this.#api.request<{user: User}>('POST', '/auth/verify', {token});
     this.user.set(user);
   }
 

@@ -1,6 +1,6 @@
 import {applyD1Migrations} from 'cloudflare:test';
 import {env, exports} from 'cloudflare:workers';
-import {beforeAll, describe, expect, it} from 'vitest';
+import {beforeAll, describe, expect, it, vi} from 'vitest';
 
 import {outcome} from '../shared/results.ts';
 import type {Match, Tournament, TournamentInput} from '../shared/types.ts';
@@ -312,6 +312,107 @@ describe('tournament', () => {
     // Moving a match without touching its score never affects the bracket.
     t = await c.ok('PUT', url, {startAt: '2026-10-03T09:00', endAt: '2026-10-03T10:00'});
     expect(t.stages[0].matches[0]).toMatchObject({startAt: '2026-10-03T09:00', forfeit: 'left'});
+  });
+
+  it('scores a match point by point', async () => {
+    const c = await signedIn();
+    let t = await c.ok('POST', '/tournaments', {
+      ...input,
+      stages: [{name: 'Cup', type: 'elimination', bestOf: 3, winnerCount: 1}],
+    });
+    const base = `/tournaments/${t.id}`;
+    await c.ok('POST', `${base}/participants`, {names: ['A', 'B', 'C', 'D']});
+    await c.ok('POST', `${base}/stages/${t.stages[0].id}/fill`);
+    t = await c.ok('POST', `${base}/stages/${t.stages[0].id}/matches`);
+    const [semi, , final] = t.stages[0].matches;
+    const url = `${base}/matches/${semi.id}`;
+    const live = (log: string, change = {}) => ({
+      live: {
+        sport: 'badminton',
+        first: 'left',
+        to: 15,
+        max: 21,
+
+        noAd: false,
+        superTiebreak: false,
+        periods: 4,
+        log,
+        ...change,
+      },
+    });
+    const match = async (n = 0) => (await c.ok('GET', base)).stages[0].matches[n];
+    const L = (n: number) => '1'.repeat(n);
+
+    // Within a game only the taps are saved.
+    expect(await c.ok('PUT', url, live(L(14)))).toEqual({});
+    expect(await match()).toMatchObject({games: [], live: {log: L(14)}});
+    t = await c.ok('PUT', url, live(L(15)));
+    expect(t.stages[0].matches[0].games).toEqual([{left: 15, right: 0}]);
+    t = await c.ok('PUT', url, live(L(30)));
+    expect((await match(2)).left).toBe(semi.left);
+
+    // Taking back the winning point asks first once the next match has started.
+    const other = t.stages[0].matches[1];
+    await c.ok('PUT', `${base}/matches/${other.id}`, {forfeit: 'right'});
+    expect(await c.ok('PUT', `${base}/matches/${final.id}`, live('1'))).toEqual({});
+    await c.fails(409, 'PUT', url, live(L(29)));
+    await c.ok('PUT', `${url}?force=1`, live(L(29)));
+    expect(await match(2)).toMatchObject({left: null, live: null});
+
+    // Moving the match keeps the taps. Entering a different result by hand replaces them.
+    await c.ok('PUT', url, {startAt: '2026-10-03T09:00', games: [{left: 15, right: 0}]});
+    expect((await match()).live).not.toBeNull();
+    await c.ok('PUT', url, {games: [{left: 15, right: 12}]});
+    expect(await match()).toMatchObject({live: null, games: [{left: 15, right: 12}]});
+
+    await c.fails(400, 'PUT', `${base}/matches/${final.id}`, live('1'));
+    await c.fails(400, 'PUT', url, live('9'));
+    await c.fails(400, 'PUT', url, live('', {sport: 'curling'}));
+    await c.fails(400, 'PUT', url, live('', {max: 14}));
+    await (await signedIn()).fails(404, 'PUT', url, live('1'));
+    await new Client().fails(401, 'PUT', url, live('1'));
+  });
+
+  it('sends live scores to those who may watch', async () => {
+    let {c, t, base} = await setUp(2);
+    const stage = `${base}/stages/${t.stages[0].id}`;
+    await c.ok('POST', `${stage}/fill`);
+    t = await c.ok('POST', `${stage}/matches`);
+    const [m] = t.stages[0].matches;
+    const guest = new Client();
+    const upgrade = {upgrade: 'websocket'};
+    expect((await guest.raw('GET', `${base}/live`)).status).toBe(426);
+    expect((await guest.raw('GET', `${base}/live`, undefined, upgrade)).status).toBe(404);
+
+    await c.ok('PUT', `${base}/sharing`, {isPublic: true});
+    const res = await guest.raw('GET', `${base}/live`, undefined, upgrade);
+    expect(res.status).toBe(101);
+    const socket = res.webSocket!;
+    socket.accept();
+    const received: any[] = [];
+    let closed = false;
+    socket.addEventListener('message', e => void received.push(JSON.parse(e.data as string)));
+    socket.addEventListener('close', () => void (closed = true));
+
+    const live = {
+      sport: 'other',
+      first: 'left',
+      to: 2,
+      max: 2,
+      noAd: false,
+      superTiebreak: false,
+      periods: 4,
+    };
+    const put = (log: string) => c.ok('PUT', `${base}/matches/${m.id}`, {live: {...live, log}});
+    await put('1');
+    await vi.waitFor(() => expect(received).toHaveLength(1));
+    expect(received[0]).toEqual({type: 'taps', matchId: m.id, live: {...live, log: '1'}});
+    await put('11');
+    await vi.waitFor(() => expect(received).toHaveLength(3));
+    expect(received.map(r => r.type).sort()).toEqual(['changed', 'taps', 'taps']);
+
+    await c.ok('PUT', `${base}/sharing`, {isPublic: false});
+    await vi.waitFor(() => expect(closed).toBe(true));
   });
 
   it('stores groups, order, venues and schedules', async () => {

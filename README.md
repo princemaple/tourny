@@ -54,6 +54,10 @@ Vite in one project.
 - A later stage is filled with places, such as "1st in Group A", so it can be drawn and scheduled
   before the stage before it is played. Names follow as each group finishes, and corrections carry on
   into later stages.
+- A match can be scored point by point. Every tap is kept in `match.live` and replayed by the rules in
+  `shared/scoring.ts`; the games it finishes are written to the ordinary result.
+- Live scores reach viewers and the big screen (`/tournaments/<id>/screen`) through one Durable Object
+  per tournament, `worker/live.ts`. Without a connection, pages load again every 30 seconds.
 - The app speaks nine languages (`src/app/i18n/`). It follows the browser and falls back to English.
   Each one is loaded only when used. To add a text, put it in `en.ts` (or `shared/errors.ts` for the
   API) and translate it in the other files; the build fails if one is missing.
