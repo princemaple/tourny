@@ -1,8 +1,18 @@
-import type {Bracket, Feed, Match, StageType} from './types.ts';
+import type {Bracket, Feed, Group, Match, Place, StageType} from './types.ts';
 
 type Entrant = {id: string} | {feed: Feed};
 /** `null` is a bye: nobody will ever fill this slot. */
 type Slot = Entrant | null;
+/** A participant id, or the place in an earlier stage that decides who it will be. */
+type Seed = string | Place;
+
+const entrant = (seed: Seed): Entrant => (typeof seed === 'string' ? {id: seed} : {feed: seed});
+const slots = (l: Entrant, r: Entrant) => ({
+  left: 'id' in l ? l.id : null,
+  right: 'id' in r ? r.id : null,
+  leftFeed: 'feed' in l ? l.feed : null,
+  rightFeed: 'feed' in r ? r.feed : null,
+});
 
 const newMatch = (groupId: string, bestOf: number): Match => ({
   id: crypto.randomUUID(),
@@ -25,9 +35,9 @@ const newMatch = (groupId: string, bestOf: number): Match => ({
 });
 
 /** Circle method: everyone meets once, and nobody plays twice in a round. */
-export function roundRobin(groupId: string, ids: string[], bestOf: number): Match[] {
+export function roundRobin(groupId: string, seeds: Seed[], bestOf: number): Match[] {
   const matches: Match[] = [];
-  const ring: (string | null)[] = ids.length % 2 ? [...ids, null] : [...ids];
+  const ring: (Seed | null)[] = seeds.length % 2 ? [...seeds, null] : [...seeds];
 
   for (let round = 1; round < ring.length; round++) {
     let position = 0;
@@ -42,8 +52,7 @@ export function roundRobin(groupId: string, ids: string[], bestOf: number): Matc
         round,
         position: position++,
         seq: matches.length + 1,
-        left,
-        right,
+        ...slots(entrant(left), entrant(right)),
       });
     }
     ring.splice(1, 0, ring.pop()!);
@@ -61,15 +70,15 @@ export function seedOrder(size: number): number[] {
   return order;
 }
 
-export function elimination(groupId: string, ids: string[], bestOf: number): Match[] {
+export function elimination(groupId: string, seeds: Seed[], bestOf: number): Match[] {
   const b = new BracketBuilder(groupId, bestOf);
-  b.upper('main', ids);
+  b.upper('main', seeds);
   return b.finish();
 }
 
-export function doubleElimination(groupId: string, ids: string[], bestOf: number): Match[] {
+export function doubleElimination(groupId: string, seeds: Seed[], bestOf: number): Match[] {
   const b = new BracketBuilder(groupId, bestOf);
-  const {champion, losers} = b.upper('upper', ids);
+  const {champion, losers} = b.upper('upper', seeds);
   if (!champion) return [];
 
   // The losers of upper round 1 play each other. After that, each lower "drop" round takes in the
@@ -123,10 +132,7 @@ class BracketBuilder {
       bracket,
       round,
       position,
-      left: 'id' in l ? l.id : null,
-      right: 'id' in r ? r.id : null,
-      leftFeed: 'feed' in l ? l.feed : null,
-      rightFeed: 'feed' in r ? r.feed : null,
+      ...slots(l, r),
     };
     this.#matches.push({match, order});
     return match;
@@ -149,22 +155,20 @@ class BracketBuilder {
     return {winners, losers};
   }
 
-  upper(bracket: Bracket, ids: string[]) {
+  upper(bracket: Bracket, seeds: Seed[]) {
     const losers: Slot[][] = [];
-    if (ids.length < 2) return {champion: null, losers};
+    if (seeds.length < 2) return {champion: null, losers};
 
     let size = 2;
-    while (size < ids.length) size *= 2;
-    let slots: Slot[] = seedOrder(size).map(seed =>
-      seed <= ids.length ? {id: ids[seed - 1]} : null,
-    );
+    while (size < seeds.length) size *= 2;
+    let line: Slot[] = seedOrder(size).map(n => (n <= seeds.length ? entrant(seeds[n - 1]) : null));
 
-    for (let round = 1; slots.length > 1; round++) {
-      const played = this.round(bracket, round, round * 3, pairUp(slots));
-      slots = played.winners;
+    for (let round = 1; line.length > 1; round++) {
+      const played = this.round(bracket, round, round * 3, pairUp(line));
+      line = played.winners;
       losers.push(played.losers);
     }
-    return {champion: slots[0], losers};
+    return {champion: line[0], losers};
   }
 
   /** Numbers the matches in playing order: upper round, then the lower rounds it feeds. */
@@ -183,8 +187,10 @@ const generators: Record<StageType, typeof roundRobin> = {
 
 export function generateMatches(
   type: StageType,
-  groups: {id: string; participantIds: string[]}[],
+  groups: Pick<Group, 'id' | 'participantIds' | 'places'>[],
   bestOf: number,
 ): Match[] {
-  return groups.flatMap(g => generators[type](g.id, g.participantIds, bestOf));
+  return groups.flatMap(g =>
+    generators[type](g.id, g.places.length ? g.places : g.participantIds, bestOf),
+  );
 }

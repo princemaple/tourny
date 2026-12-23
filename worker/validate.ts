@@ -1,6 +1,7 @@
 import type {
   Game,
   MatchInput,
+  Place,
   ScheduleInput,
   ScheduleRule,
   StageInput,
@@ -42,6 +43,12 @@ export function int(v: unknown, label: string, min: number, max: number): number
   }
   return v;
 }
+
+export const places = (v: unknown, max: number): Place[] =>
+  list(v ?? [], 'Places', max).map(item => {
+    const p = object(item, 'Place');
+    return {groupId: text(p['groupId'], 'Group', 50), rank: int(p['rank'], 'Place', 1, max)};
+  });
 
 const optional = <T>(v: unknown, parse: (v: unknown) => T): T | null =>
   v === null || v === undefined || v === '' ? null : parse(v);

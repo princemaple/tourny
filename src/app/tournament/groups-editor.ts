@@ -7,10 +7,14 @@ import {
 } from '@angular/cdk/drag-drop';
 import {Component, computed, inject, input} from '@angular/core';
 
-import type {Group, Stage} from '../../../shared/types';
+import {groupSize} from '../../../shared/standings';
+import type {Group, Place, Stage} from '../../../shared/types';
 import {Dialogs} from '../ui/dialogs';
 import {Icon} from '../ui/icon';
 import {TournamentStore} from './store';
+
+/** A participant, or a place in the stage before. */
+type Member = {key: string; name: string; origin: string; id?: string; place?: Place};
 
 @Component({
   selector: 'tn-groups-editor',
@@ -22,9 +26,7 @@ import {TournamentStore} from './store';
           <header class="mb-2 flex items-center">
             <div class="flex-1">
               <h3>Group {{ g.name }}</h3>
-              <p class="text-soft text-sm">
-                {{ g.winnerCount }} of {{ g.participantIds.length }} go through
-              </p>
+              <p class="text-soft text-sm">{{ g.winnerCount }} of {{ size(g) }} go through</p>
             </div>
             <button
               type="button"
@@ -49,8 +51,8 @@ import {TournamentStore} from './store';
             [cdkDropListData]="g"
             (cdkDropListDropped)="drop($event)"
           >
-            @for (id of g.participantIds; track id; let i = $index) {
-              <li cdkDrag [cdkDragData]="id" class="flex min-h-9 items-center gap-2 bg-white">
+            @for (m of members(g); track m.key; let i = $index) {
+              <li cdkDrag [cdkDragData]="m" class="flex min-h-9 items-center gap-2 bg-white">
                 <span
                   cdkDragHandle
                   class="text-soft cursor-move"
@@ -59,11 +61,16 @@ import {TournamentStore} from './store';
                   <tn-icon name="grip" />
                 </span>
                 <span class="text-soft w-5 text-right text-sm tabular-nums">{{ i + 1 }}</span>
-                <span class="min-w-0 flex-1 truncate">{{ store.names().get(id) }}</span>
+                <span class="min-w-0 flex-1 truncate" [title]="m.origin">
+                  {{ m.name }}
+                  @if (m.origin && m.origin !== m.name) {
+                    <span class="text-soft text-sm">{{ m.origin }}</span>
+                  }
+                </span>
                 <select
                   class="text-soft h-8 max-w-24 rounded-sm text-sm"
-                  [attr.aria-label]="'Move ' + store.names().get(id)"
-                  (change)="moveTo(id, $any($event.target))"
+                  [attr.aria-label]="'Move ' + m.name"
+                  (change)="moveTo(m, $any($event.target))"
                 >
                   <option value="">Move…</option>
                   @if (i > 0) {
@@ -86,12 +93,12 @@ import {TournamentStore} from './store';
       <div class="mt-4">
         <h3>Not in a group</h3>
         <ul class="mt-2 flex flex-wrap gap-2">
-          @for (p of unassigned(); track p.id) {
+          @for (p of unassigned(); track p.key) {
             <li>
               <select
                 class="input"
                 [attr.aria-label]="'Add ' + p.name + ' to a group'"
-                (change)="moveTo(p.id, $any($event.target))"
+                (change)="moveTo(p, $any($event.target))"
               >
                 <option value="">{{ p.name }}</option>
                 @for (g of stage().groups; track g.id) {
@@ -111,12 +118,33 @@ export class GroupsEditor {
   protected readonly store = inject(TournamentStore);
   readonly #dialogs = inject(Dialogs);
 
-  protected readonly unassigned = computed(() => {
+  protected readonly size = groupSize;
+
+  protected readonly unassigned = computed((): Member[] => {
+    if (!this.isFirst()) {
+      return this.store.placeChanges(this.stage()).missing.map(p => this.#fromPlace(p));
+    }
     const placed = new Set(this.stage().groups.flatMap(g => g.participantIds));
-    return this.isFirst()
-      ? this.store.tournament()!.participants.filter(p => !placed.has(p.id))
-      : [];
+    return this.store
+      .tournament()!
+      .participants.filter(p => !placed.has(p.id))
+      .map(p => this.#fromId(p.id));
   });
+
+  #fromId(id: string): Member {
+    return {key: id, name: this.store.names().get(id) ?? '', origin: '', id};
+  }
+
+  #fromPlace(place: Place): Member {
+    const {name, origin} = this.store.place(place);
+    return {key: `${place.groupId} ${place.rank}`, name: name ?? origin, origin, place};
+  }
+
+  protected members(g: Group): Member[] {
+    return g.places.length
+      ? g.places.map(p => this.#fromPlace(p))
+      : g.participantIds.map(id => this.#fromId(id));
+  }
 
   protected readonly path = (g: Group) => `stages/${this.stage().id}/groups/${g.id}`;
 
@@ -125,28 +153,34 @@ export class GroupsEditor {
     container,
     item,
     currentIndex,
-  }: CdkDragDrop<Group, Group, string>) {
+  }: CdkDragDrop<Group, Group, Member>) {
     if (
       previousContainer === container &&
-      container.data.participantIds[currentIndex] === item.data
+      this.members(container.data)[currentIndex]?.key === item.data.key
     )
       return;
     void this.#place(item.data, container.data.id, currentIndex);
   }
 
-  protected moveTo(id: string, select: HTMLSelectElement) {
+  protected moveTo(m: Member, select: HTMLSelectElement) {
     const target = select.value;
     select.value = '';
-    const current = this.stage().groups.find(g => g.participantIds.includes(id));
-    if (target === 'up') void this.#place(id, current!.id, current!.participantIds.indexOf(id) - 1);
-    else if (target) void this.#place(id, target === 'out' ? null : target, Infinity);
+    if (target === 'up') {
+      const at = (g: Group) => this.members(g).findIndex(other => other.key === m.key);
+      const current = this.stage().groups.find(g => at(g) >= 0)!;
+      void this.#place(m, current.id, at(current) - 1);
+    } else if (target) void this.#place(m, target === 'out' ? null : target, Infinity);
   }
 
-  #place(id: string, groupId: string | null, index: number) {
+  #place(m: Member, groupId: string | null, index: number) {
     const groups = this.stage().groups.map(g => {
-      const participantIds = g.participantIds.filter(p => p !== id);
-      if (g.id === groupId) participantIds.splice(index, 0, id);
-      return {id: g.id, participantIds};
+      const members = this.members(g).filter(other => other.key !== m.key);
+      if (g.id === groupId) members.splice(index, 0, m);
+      return {
+        id: g.id,
+        participantIds: members.flatMap(({id}) => id ?? []),
+        places: members.flatMap(({place}) => place ?? []),
+      };
     });
     return this.store.change('PUT', `stages/${this.stage().id}/members`, {groups});
   }

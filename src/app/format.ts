@@ -27,4 +27,8 @@ export const STAGE_TYPES: Record<StageType, string> = {
   upper_lower: 'Upper and lower brackets',
 };
 
+const ordinals = new Intl.PluralRules('en', {type: 'ordinal'});
+const SUFFIX: Record<string, string> = {one: 'st', two: 'nd', few: 'rd'};
+export const ordinal = (n: number) => `${n}${SUFFIX[ordinals.select(n)] ?? 'th'}`;
+
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

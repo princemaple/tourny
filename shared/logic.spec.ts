@@ -1,10 +1,16 @@
 import {describe, expect, it} from 'vitest';
 
-import {doubleElimination, elimination, roundRobin, seedOrder} from './generate.ts';
+import {
+  doubleElimination,
+  elimination,
+  generateMatches,
+  roundRobin,
+  seedOrder,
+} from './generate.ts';
 import {advance, isComplete, outcome, scoreError} from './results.ts';
 import {allSlots, clashes, schedule} from './schedule.ts';
-import {champion, dealIntoGroups, placing, qualifiers, standings} from './standings.ts';
-import type {Match, SlotRule, Stage, StageType} from './types.ts';
+import {champion, dealIntoGroups, placesThrough, placing, settle, standings} from './standings.ts';
+import type {Match, MatchFeed, SlotRule, Stage, StageType} from './types.ts';
 
 const players = (n: number) => Array.from({length: n}, (_, i) => `p${i + 1}`);
 const sizes = Array.from({length: 31}, (_, i) => i + 2);
@@ -55,7 +61,7 @@ describe('elimination', () => {
     const done = playOut(matches, 'elimination', favourite);
     expect(done.played).toBe(n - 1);
     expect(isComplete(done.matches, 'elimination')).toBe(true);
-    const group = {id: 'g', name: 'A', winnerCount: 1, participantIds: players(n)};
+    const group = {id: 'g', name: 'A', winnerCount: 1, participantIds: players(n), places: []};
     expect(placing(group, done.matches, 'elimination').slice(0, 2)).toEqual(['p1', 'p2']);
   });
 });
@@ -67,7 +73,9 @@ describe('double elimination', () => {
       expect(matches).toHaveLength(2 * n - 1);
       matches.forEach(m => {
         for (const feed of [m.leftFeed, m.rightFeed]) {
-          if (feed) expect(matches.find(s => s.id === feed.matchId)!.seq).toBeLessThan(m.seq);
+          if (!feed) continue;
+          const {matchId} = feed as MatchFeed;
+          expect(matches.find(s => s.id === matchId)!.seq).toBeLessThan(m.seq);
         }
       });
 
@@ -81,7 +89,7 @@ describe('double elimination', () => {
         const loser = winner === 'left' ? m.right! : m.left!;
         losses.set(loser, losses.get(loser)! + 1);
       }
-      const group = {id: 'g', name: 'A', winnerCount: 1, participantIds: players(n)};
+      const group = {id: 'g', name: 'A', winnerCount: 1, participantIds: players(n), places: []};
       const [first, ...rest] = placing(group, done.matches, 'upper_lower');
       expect(losses.get(first)).toBeLessThan(2);
       rest.forEach(p => expect(losses.get(p)).toBe(2));
@@ -163,7 +171,7 @@ describe('standings', () => {
     expect(table[1]).toMatchObject({played: 3, won: 2, lost: 1, pointsFor: 18, pointsAgainst: 1});
   });
 
-  it('deals seeds evenly and collects qualifiers by rank', () => {
+  it('deals seeds evenly and lists the places that go through by rank', () => {
     const groups = dealIntoGroups(players(8), 2);
     expect(groups).toEqual([
       ['p1', 'p4', 'p5', 'p8'],
@@ -181,6 +189,7 @@ describe('standings', () => {
         name: 'AB'[i],
         winnerCount: 2,
         participantIds,
+        places: [],
       })),
       matches: [],
     };
@@ -189,9 +198,109 @@ describe('standings', () => {
       'round_robin',
       favourite,
     ).matches;
-    expect(qualifiers(stage)).toEqual(['p1', 'p2', 'p4', 'p3']);
+    const places = placesThrough(stage);
+    expect(places.map(p => `${p.groupId}-${p.rank}`)).toEqual(['g0-1', 'g1-1', 'g0-2', 'g1-2']);
+    const {finished} = settle([stage]);
+    expect(places.map(p => finished.get(p.groupId)![p.rank - 1])).toEqual(['p1', 'p2', 'p4', 'p3']);
     expect(champion([stage])).toBeNull();
   });
+});
+
+/** Three stages drawn before anything is played: groups, a bracket, and a round robin of its best. */
+function scaffold() {
+  const stage = (id: string, type: StageType, groups: Stage['groups']): Stage => {
+    const s = {id, name: id, type, bestOf: 1, winnerCount: 2, rules: [], groups};
+    return {...s, matches: generateMatches(type, groups, 1)};
+  };
+  const groups = stage(
+    'groups',
+    'round_robin',
+    dealIntoGroups(players(8), 2).map((participantIds, i) => ({
+      id: `g${i}`,
+      name: 'AB'[i],
+      winnerCount: 2,
+      participantIds,
+      places: [],
+    })),
+  );
+  const next = (id: string, type: StageType, previous: Stage) =>
+    stage(id, type, [
+      {id, name: 'A', winnerCount: 2, participantIds: [], places: placesThrough(previous)},
+    ]);
+  const cup = next('cup', 'upper_lower', groups);
+  return [groups, cup, next('last', 'round_robin', cup)];
+}
+
+/** Plays a stage, or one group of it, and carries the results through all stages. */
+function playStage(stages: Stage[], i: number, groupId?: string) {
+  for (;;) {
+    const s = stages[i];
+    const m = s.matches.find(
+      x => (!groupId || x.groupId === groupId) && outcome(x, s.type).state === 'ready',
+    );
+    if (!m) return stages;
+    const games = [favourite(m) === 'left' ? {left: 1, right: 0} : {left: 0, right: 1}];
+    const matches = s.matches.map(x => (x === m ? {...m, games} : x));
+    stages = settle(stages.with(i, {...s, matches})).stages;
+  }
+}
+
+describe('stages drawn ahead', () => {
+  it('fills in each group as it finishes, through every later stage', () => {
+    let stages = scaffold();
+    expect(stages.map(s => s.matches.length)).toEqual([12, 7, 1]);
+    expect(settle(stages).stages[1].groups[0].participantIds).toEqual([]);
+
+    stages = playStage(stages, 0, 'g0');
+    expect(stages[1].groups[0].participantIds).toEqual(['p1', 'p4']);
+    // Winners meet the runners-up of the other group.
+    const first = () => stages[1].matches.slice(0, 2).map(m => [m.left, m.right]);
+    expect(first()).toEqual([
+      ['p1', null],
+      [null, 'p4'],
+    ]);
+    stages = playStage(stages, 0);
+    expect(first()).toEqual([
+      ['p1', 'p3'],
+      ['p2', 'p4'],
+    ]);
+    stages = playStage(stages, 1);
+    expect(stages[2].matches[0]).toMatchObject({left: 'p1', right: 'p2'});
+    expect(champion(playStage(stages, 2))).toBe('p1');
+  });
+
+  it('drops later results only when a correction changes who plays them', () => {
+    let stages = playStage(playStage(scaffold(), 0), 1);
+    const correct = (ids: string[], winner: string) => {
+      const matches = stages[0].matches.map(m =>
+        ids.includes(m.left!) && ids.includes(m.right!)
+          ? {...m, games: [m.left === winner ? {left: 1, right: 0} : {left: 0, right: 1}]}
+          : m,
+      );
+      return settle(stages.with(0, {...stages[0], matches})).stages;
+    };
+    // p5 and p8 finish third and fourth either way.
+    expect(correct(['p5', 'p8'], 'p8')[1].matches).toEqual(stages[1].matches);
+    const swapped = correct(['p1', 'p4'], 'p4');
+    expect(swapped[1].matches[0]).toMatchObject({left: 'p4', right: 'p3', games: []});
+    expect(swapped[2].matches[0]).toMatchObject({left: null, right: null});
+  });
+
+  it.each(['round_robin', 'elimination', 'upper_lower'] as const)(
+    'draws the same %s from places as from participants',
+    type => {
+      for (const n of sizes) {
+        const group = {id: 'x', participantIds: players(n), places: []};
+        const places = players(n).map((_, i) => ({groupId: 'g', rank: i + 1}));
+        const shape = (all: Match[]) => all.map(m => [m.bracket, m.round, m.position, m.seq]);
+        const drawn = generateMatches(type, [{...group, participantIds: [], places}], 1);
+        const direct = generateMatches(type, [group], 1);
+        expect(shape(drawn)).toEqual(shape(direct));
+        const known = advance(drawn, type, p => `p${p.rank}`).matches;
+        expect(known.map(m => [m.left, m.right])).toEqual(direct.map(m => [m.left, m.right]));
+      }
+    },
+  );
 });
 
 describe('schedule', () => {
@@ -256,7 +365,7 @@ describe('schedule', () => {
       const byId = new Map(timed.map(m => [m.id, m]));
       for (const m of timed) {
         for (const f of [m.leftFeed, m.rightFeed]) {
-          if (f) expect(byId.get(f.matchId)!.endAt! <= m.startAt!).toBe(true);
+          if (f && 'matchId' in f) expect(byId.get(f.matchId)!.endAt! <= m.startAt!).toBe(true);
         }
       }
     }
@@ -268,5 +377,19 @@ describe('schedule', () => {
     const timed = schedule(roundRobin('g', players(4), 1), [oneDay], [other]);
     expect(timed.filter(m => m.startAt)).toHaveLength(2);
     expect(clashes([...timed, other]).size).toBe(0);
+  });
+
+  it('starts a stage drawn ahead only after the groups that feed it', () => {
+    const [groups, cup] = scaffold();
+    const played = schedule(groups.matches, [rule]);
+    const timed = schedule(cup.matches, [rule], played);
+    const end = played
+      .map(m => m.endAt!)
+      .sort()
+      .at(-1)!;
+    expect(timed.every(m => m.startAt! >= end)).toBe(true);
+    expect(clashes([...played, ...timed]).size).toBe(0);
+    const early = {...timed[0], startAt: '2026-10-01T09:00', endAt: '2026-10-01T10:00'};
+    expect(clashes([...played, early])).toEqual(new Set([early.id]));
   });
 });

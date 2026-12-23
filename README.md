@@ -51,4 +51,7 @@ Vite in one project.
 
 - Match times are wall-clock times at the venue, stored without a time zone.
 - Changes that would delete recorded results answer 409. The app asks, then retries with `?force=1`.
+- A later stage is filled with places, such as "1st in Group A", so it can be drawn and scheduled
+  before the stage before it is played. Names follow as each group finishes, and corrections carry on
+  into later stages.
 - Byes never become matches; the participant starts a round later.

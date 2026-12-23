@@ -114,7 +114,9 @@ export class Bracket {
     const lines: string[] = [];
     for (const to of placed) {
       for (const [i, feed] of [to.match.leftFeed, to.match.rightFeed].entries()) {
-        const from = feed && at.get(feed.matchId);
+        // Places in an earlier stage come from outside this bracket.
+        if (!feed || !('matchId' in feed)) continue;
+        const from = at.get(feed.matchId);
         // Losers dropping down are named on the card; lines for them would cross everything.
         if (!from || (feed.take === 'loser' && !to.match.ifNeeded)) continue;
         if (to.match.ifNeeded && i === 1) continue;

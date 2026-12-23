@@ -4,8 +4,11 @@ export type Side = 'left' | 'right';
 
 export type Game = {left: number; right: number};
 
-/** Where a match slot gets its participant from once the source match is decided. */
-export type Feed = {matchId: string; take: 'winner' | 'loser'};
+export type MatchFeed = {matchId: string; take: 'winner' | 'loser'};
+/** A finishing place (1 is best) in a group of an earlier stage, whoever ends up there. */
+export type Place = {groupId: string; rank: number};
+/** Where a slot gets its participant from, once the source match or group is decided. */
+export type Feed = MatchFeed | Place;
 
 export type Match = {
   id: string;
@@ -37,8 +40,10 @@ export type Group = {
   id: string;
   name: string;
   winnerCount: number;
-  /** In seed order. */
+  /** In seed order. When the group is made of places, only those who are known so far. */
   participantIds: string[];
+  /** In seed order. Empty when the participants were put in directly. */
+  places: Place[];
 };
 
 export type SlotRule = {

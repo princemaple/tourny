@@ -96,6 +96,8 @@ export function schedule(matches: Match[], rules: ScheduleRule[], others: Match[
     add(busyPeople, m.right, s);
   }
 
+  const sourcesOf = sourceFinder([...matches, ...others]);
+  const sources = new Map(matches.map(m => [m.id, sourcesOf(m).map(s => s.id)]));
   const waiting = [...matches];
   const pending = new Set(matches.map(m => m.id));
   let count = 0;
@@ -108,9 +110,9 @@ export function schedule(matches: Match[], rules: ScheduleRule[], others: Match[
       m =>
         !isBusy(busyPeople, m.left, s) &&
         !isBusy(busyPeople, m.right, s) &&
-        [m.leftFeed, m.rightFeed].every(feed => {
-          const source = feed && placed.get(feed.matchId);
-          return source ? source.end <= s.start : !feed || !pending.has(feed.matchId);
+        sources.get(m.id)!.every(id => {
+          const source = placed.get(id);
+          return source ? source.end <= s.start : !pending.has(id);
         }),
     );
     if (index < 0) continue;
@@ -129,7 +131,21 @@ export function schedule(matches: Match[], rules: ScheduleRule[], others: Match[
   }));
 }
 
-/** Ids of matches that clash with another one over a venue or a participant. */
+/** Finds the matches that decide who plays: earlier in the bracket, or a whole group before it. */
+function sourceFinder(all: Match[]) {
+  const byId = new Map(all.map(m => [m.id, m]));
+  const byGroup = Map.groupBy(all, m => m.groupId);
+  return (m: Match): Match[] =>
+    [m.leftFeed, m.rightFeed].flatMap(feed => {
+      if (!feed) return [];
+      return 'matchId' in feed ? (byId.get(feed.matchId) ?? []) : (byGroup.get(feed.groupId) ?? []);
+    });
+}
+
+/**
+ * Ids of matches that clash with another one over a venue or a participant, or that start before
+ * it is decided who plays them.
+ */
 export function clashes(matches: Match[]): Set<string> {
   const timed = matches
     .filter(m => m.startAt)
@@ -150,5 +166,11 @@ export function clashes(matches: Match[]): Set<string> {
       }
     }
   });
+
+  const sourcesOf = sourceFinder(matches);
+  const ends = new Map(timed.map(({m, s}) => [m.id, s.end]));
+  for (const {m, s} of timed) {
+    if (sourcesOf(m).some(source => (ends.get(source.id) ?? 0) > s.start)) found.add(m.id);
+  }
   return found;
 }
