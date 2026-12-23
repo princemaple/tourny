@@ -4,11 +4,14 @@ import {clashes} from '../../../shared/schedule';
 import {placesThrough, samePlace, settle} from '../../../shared/standings';
 import type {Match, Place, Side, Stage, Tournament} from '../../../shared/types';
 import {Api} from '../api';
-import {ordinal} from '../format';
+import {I18n} from '../i18n/i18n';
 
 /** The tournament on screen. Provided per page. */
 @Injectable()
 export class TournamentStore {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   readonly #api = inject(Api);
   readonly tournament = signal<Tournament | null>(null);
   readonly error = signal<string | null>(null);
@@ -44,10 +47,14 @@ export class TournamentStore {
   place(p: Place): {origin: string; name: string | undefined} {
     const from = this.tournament()!.stages.find(s => s.groups.some(g => g.id === p.groupId));
     const group = from?.groups.find(g => g.id === p.groupId);
-    if (!from || !group) return {origin: 'A place that is gone', name: undefined};
-    const where = from.groups.length > 1 ? `Group ${group.name}` : from.name;
+    if (!from || !group) return {origin: this.t('place.gone'), name: undefined};
+    const rank = this.i18n.ordinal(p.rank);
+    const origin =
+      from.groups.length > 1
+        ? this.t('place.group', {rank, group: group.name})
+        : this.t('place.stage', {rank, stage: from.name});
     const id = this.#finished().get(p.groupId)?.[p.rank - 1];
-    return {origin: `${ordinal(p.rank)} in ${where}`, name: id && this.names().get(id)};
+    return {origin, name: id && this.names().get(id)};
   }
 
   /** How the places used in a stage differ from those that go through from the stage before. */
@@ -67,11 +74,12 @@ export class TournamentStore {
   /** The participant in a slot, or where they will come from. */
   slot(m: Match, side: Side, siblings: Match[]): {name: string; known: boolean} {
     const id = m[side];
-    if (id) return {name: this.names().get(id) ?? 'Unknown', known: true};
+    if (id) return {name: this.names().get(id) ?? this.t('match.unknown'), known: true};
     const feed = side === 'left' ? m.leftFeed : m.rightFeed;
     if (feed && !('matchId' in feed)) return {name: this.place(feed).origin, known: false};
     const source = feed && siblings.find(s => s.id === feed.matchId);
-    if (!source) return {name: 'To be decided', known: false};
-    return {name: `${feed.take === 'winner' ? 'Winner' : 'Loser'} of ${source.seq}`, known: false};
+    if (!source) return {name: this.t('match.undecided'), known: false};
+    const key = feed.take === 'winner' ? 'match.winnerOf' : 'match.loserOf';
+    return {name: this.t(key, {n: source.seq}), known: false};
   }
 }

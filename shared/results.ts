@@ -1,3 +1,4 @@
+import type {Problem} from './errors.ts';
 import type {Feed, Match, Place, Side, StageType} from './types.ts';
 
 export type Outcome = {
@@ -42,19 +43,19 @@ export const hasResult = (m: Pick<Match, 'games' | 'forfeit'>) =>
   m.games.length > 0 || m.forfeit !== null;
 
 /** Explains why a score can't be saved, or returns null when it is fine. */
-export function scoreError(m: Scored, type: StageType): string | null {
+export function scoreError(m: Scored, type: StageType): Problem | null {
   if (!hasResult(m)) return null;
-  if (!m.left || !m.right) return 'This match is still waiting for its participants.';
+  if (!m.left || !m.right) return {code: 'waiting'};
   if (m.forfeit) return null;
-  if (m.games.length > m.bestOf) return `A best of ${m.bestOf} has at most ${m.bestOf} games.`;
+  if (m.games.length > m.bestOf) return {code: 'tooManyGames', params: {max: m.bestOf}};
 
   const needed = Math.floor(m.bestOf / 2) + 1;
   const early = outcome({...m, games: m.games.slice(0, -1)}, type).score;
   if (Math.max(early.left, early.right) >= needed) {
-    return 'There are games recorded after the match was already won.';
+    return {code: 'gamesAfterWin'};
   }
   if (type !== 'round_robin' && m.games.length === m.bestOf && !outcome(m, type).winner) {
-    return 'An elimination match needs a winner.';
+    return {code: 'needsWinner'};
   }
   return null;
 }

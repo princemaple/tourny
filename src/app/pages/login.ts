@@ -3,6 +3,7 @@ import {FormsModule} from '@angular/forms';
 import {Router} from '@angular/router';
 
 import {Api} from '../api';
+import {I18n} from '../i18n/i18n';
 import {Session} from '../session';
 
 const NEXT = 'tourny.next';
@@ -19,30 +20,30 @@ export function takeNextUrl(): string {
   imports: [FormsModule],
   template: `
     <div class="mx-auto flex max-w-md flex-col gap-6 py-6">
-      <h1>Run your tournament from the draw to the final</h1>
+      <h1>{{ t('login.title') }}</h1>
 
       @if (error() === 'github') {
         <p role="alert" class="text-fault font-medium">
-          GitHub sign-in didn't go through. Try again, and check that your GitHub email is verified.
+          {{ t('login.githubFailed') }}
         </p>
       }
 
       @if (sentTo(); as email) {
         <div class="note" role="status">
           @if (devLink(); as link) {
-            Development mode: <a class="link" [href]="link">open the sign-in link</a>.
+            {{ t('login.dev') }} <a class="link" [href]="link">{{ t('login.devLink') }}</a>
           } @else {
-            We sent a sign-in link to <strong>{{ email }}</strong>. It works for 15 minutes.
+            {{ t('login.sent', {email}) }}
           }
         </div>
         <button type="button" class="link self-start" (click)="sentTo.set(null)">
-          Use another address
+          {{ t('login.other') }}
         </button>
       } @else {
         @if (session.methods().email) {
           <form class="flex flex-col gap-3" (ngSubmit)="send()">
             <label class="field">
-              Email
+              {{ t('login.email') }}
               <input
                 class="input"
                 type="email"
@@ -51,24 +52,27 @@ export function takeNextUrl(): string {
                 required
                 [(ngModel)]="email"
               />
-              <small>We'll email you a link. There is no password.</small>
+              <small>{{ t('login.hint') }}</small>
             </label>
             <button class="btn btn-main" [disabled]="api.busy() || !email">
-              Email me a sign-in link
+              {{ t('login.send') }}
             </button>
           </form>
         }
         @if (session.methods().github) {
-          <a class="btn" href="/api/auth/github" (click)="remember()">Sign in with GitHub</a>
+          <a class="btn" href="/api/auth/github" (click)="remember()">{{ t('login.github') }}</a>
         }
         @if (loaded() && !session.methods().email && !session.methods().github) {
-          <p class="note">Signing in isn't available right now.</p>
+          <p class="note">{{ t('login.off') }}</p>
         }
       }
     </div>
   `,
 })
 export class Login {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   readonly error = input<string>();
   readonly next = input<string>();
 
@@ -95,6 +99,7 @@ export class Login {
     this.remember();
     const res = await this.api.change<{devLink?: string}>('POST', '/auth/email', {
       email: this.email,
+      lang: this.i18n.lang(),
     });
     if (!res) return;
     this.devLink.set(res.devLink ?? null);

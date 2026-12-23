@@ -1,6 +1,7 @@
 import {Component, inject} from '@angular/core';
 
 import type {Participant, Venue} from '../../../shared/types';
+import {I18n} from '../i18n/i18n';
 import {Dialogs} from '../ui/dialogs';
 import {Icon} from '../ui/icon';
 import {TournamentStore} from './store';
@@ -10,24 +11,24 @@ import {TournamentStore} from './store';
   imports: [Icon],
   host: {class: 'grid items-start gap-10 lg:grid-cols-[2fr_1fr]'},
   template: `
-    @let t = store.tournament()!;
+    @let item = store.tournament()!;
     <section>
       <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <h2>Participants</h2>
+        <h2>{{ t('participants') }}</h2>
         @if (store.canEdit()) {
           <button
             type="button"
             class="btn"
-            [class.btn-main]="!t.participants.length"
+            [class.btn-main]="!item.participants.length"
             (click)="addParticipants()"
           >
-            Add participants
+            {{ t('setup.add') }}
           </button>
         }
       </div>
       <ol class="border-line border-y sm:columns-2 sm:gap-8">
         @for (
-          p of t.participants;
+          p of item.participants;
           track p.id;
           let i = $index;
           let first = $first;
@@ -41,7 +42,7 @@ import {TournamentStore} from './store';
                 type="button"
                 class="btn-icon"
                 [disabled]="first"
-                [attr.aria-label]="'Seed ' + p.name + ' higher'"
+                [attr.aria-label]="t('setup.higher', {name: p.name})"
                 (click)="move(i, -1)"
               >
                 <tn-icon name="up" />
@@ -50,7 +51,7 @@ import {TournamentStore} from './store';
                 type="button"
                 class="btn-icon"
                 [disabled]="last"
-                [attr.aria-label]="'Seed ' + p.name + ' lower'"
+                [attr.aria-label]="t('setup.lower', {name: p.name})"
                 (click)="move(i, 1)"
               >
                 <tn-icon name="down" />
@@ -58,7 +59,7 @@ import {TournamentStore} from './store';
               <button
                 type="button"
                 class="btn-icon"
-                [attr.aria-label]="'Rename ' + p.name"
+                [attr.aria-label]="t('setup.rename', {name: p.name})"
                 (click)="rename(p)"
               >
                 <tn-icon name="edit" />
@@ -66,7 +67,7 @@ import {TournamentStore} from './store';
               <button
                 type="button"
                 class="btn-icon"
-                [attr.aria-label]="'Remove ' + p.name"
+                [attr.aria-label]="t('setup.remove', {name: p.name})"
                 (click)="store.change('DELETE', 'participants/' + p.id)"
               >
                 <tn-icon name="close" />
@@ -75,11 +76,7 @@ import {TournamentStore} from './store';
           </li>
         } @empty {
           <li class="text-soft py-4">
-            {{
-              store.canEdit()
-                ? 'Add the teams or players, strongest first if you want them seeded.'
-                : 'No participants yet.'
-            }}
+            {{ t(store.canEdit() ? 'setup.empty' : 'setup.emptyGuest') }}
           </li>
         }
       </ol>
@@ -87,13 +84,13 @@ import {TournamentStore} from './store';
 
     <section>
       <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <h2>Venues</h2>
+        <h2>{{ t('venues') }}</h2>
         @if (store.canEdit()) {
-          <button type="button" class="btn" (click)="editVenue()">Add venue</button>
+          <button type="button" class="btn" (click)="editVenue()">{{ t('setup.addVenue') }}</button>
         }
       </div>
       <ul class="divide-line border-line divide-y border-y">
-        @for (v of t.venues; track v.id) {
+        @for (v of item.venues; track v.id) {
           <li class="flex items-start gap-1 py-2">
             <div class="min-w-0 flex-1">
               <p class="font-medium">{{ v.name }}</p>
@@ -103,7 +100,7 @@ import {TournamentStore} from './store';
               <button
                 type="button"
                 class="btn-icon"
-                [attr.aria-label]="'Edit ' + v.name"
+                [attr.aria-label]="t('setup.editName', {name: v.name})"
                 (click)="editVenue(v)"
               >
                 <tn-icon name="edit" />
@@ -111,7 +108,7 @@ import {TournamentStore} from './store';
               <button
                 type="button"
                 class="btn-icon"
-                [attr.aria-label]="'Remove ' + v.name"
+                [attr.aria-label]="t('setup.remove', {name: v.name})"
                 (click)="store.change('DELETE', 'venues/' + v.id)"
               >
                 <tn-icon name="close" />
@@ -120,11 +117,7 @@ import {TournamentStore} from './store';
           </li>
         } @empty {
           <li class="text-soft py-4">
-            {{
-              store.canEdit()
-                ? 'Add each court or table, so that matches can be played side by side.'
-                : 'No venues listed.'
-            }}
+            {{ t(store.canEdit() ? 'setup.noVenues' : 'setup.noVenuesGuest') }}
           </li>
         }
       </ul>
@@ -132,20 +125,23 @@ import {TournamentStore} from './store';
   `,
 })
 export class SetupView {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   protected readonly store = inject(TournamentStore);
   readonly #dialogs = inject(Dialogs);
 
   protected async addParticipants() {
     const input = await this.#dialogs.prompt<{names: string}>({
-      title: 'Add participants',
-      action: 'Add participants',
+      title: this.t('setup.add'),
+      action: this.t('setup.add'),
       fields: [
         {
           name: 'names',
-          label: 'Names',
+          label: this.t('setup.names'),
           type: 'textarea',
-          placeholder: 'Team Smith\nTeam Jones',
-          hint: 'One team or player per line.',
+          placeholder: this.t('setup.namesExample'),
+          hint: this.t('setup.namesHint'),
         },
       ],
     });
@@ -158,9 +154,9 @@ export class SetupView {
 
   protected async rename(p: Participant) {
     const input = await this.#dialogs.prompt<{name: string}>({
-      title: `Rename ${p.name}`,
-      action: 'Save name',
-      fields: [{name: 'name', label: 'Name', value: p.name}],
+      title: this.t('setup.rename', {name: p.name}),
+      action: this.t('setup.saveName'),
+      fields: [{name: 'name', label: this.t('name'), value: p.name}],
     });
     if (input) await this.store.change('PUT', `participants/${p.id}`, input);
   }
@@ -174,16 +170,21 @@ export class SetupView {
 
   protected async editVenue(v?: Venue) {
     const input = await this.#dialogs.prompt<Omit<Venue, 'id'>>({
-      title: v ? `Edit ${v.name}` : 'Add venue',
-      action: v ? 'Save venue' : 'Add venue',
+      title: v ? this.t('setup.editName', {name: v.name}) : this.t('setup.addVenue'),
+      action: this.t(v ? 'setup.saveVenue' : 'setup.addVenue'),
       fields: [
-        {name: 'name', label: 'Name', value: v?.name, placeholder: 'YMCA Court A'},
+        {
+          name: 'name',
+          label: this.t('name'),
+          value: v?.name,
+          placeholder: this.t('setup.venueExample'),
+        },
         {
           name: 'description',
-          label: 'Description',
+          label: this.t('description'),
           type: 'textarea',
           value: v?.description,
-          placeholder: 'Address and directions',
+          placeholder: this.t('setup.venueHint'),
           optional: true,
         },
       ],

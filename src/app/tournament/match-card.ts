@@ -2,7 +2,8 @@ import {Component, computed, inject, input} from '@angular/core';
 
 import {indexMatches, matchState} from '../../../shared/results';
 import type {Match, Side, Stage} from '../../../shared/types';
-import {formatDay, timeRange} from '../format';
+import {timeRange} from '../format';
+import {I18n} from '../i18n/i18n';
 import {Dialogs} from '../ui/dialogs';
 import {MatchDialog, MatchDialogData} from './match-dialog';
 import {TournamentStore} from './store';
@@ -38,9 +39,7 @@ import {TournamentStore} from './store';
         <span
           class="flex-1 truncate"
           [class.text-fault]="clash()"
-          [title]="
-            clash() ? 'Clashes with another match, or starts before it is decided who plays' : ''
-          "
+          [title]="clash() ? t('match.clash') : ''"
           >{{ when() }}</span
         >
       </div>
@@ -49,7 +48,7 @@ import {TournamentStore} from './store';
           type="button"
           class="hover:ring-ball absolute inset-0 rounded-sm hover:ring-3"
           [attr.aria-label]="
-            'Edit match ' + match().seq + ', ' + rows()[0].name + ' v ' + rows()[1].name
+            t('match.editLabel', {n: match().seq, left: rows()[0].name, right: rows()[1].name})
           "
           (click)="edit()"
         ></button>
@@ -58,6 +57,9 @@ import {TournamentStore} from './store';
   `,
 })
 export class MatchCard {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   readonly match = input.required<Match>();
   readonly stage = input.required<Stage>();
 
@@ -78,7 +80,7 @@ export class MatchCard {
     return (['left', 'right'] as Side[]).map(side => {
       const won = winner === side;
       let shown = '';
-      if (m.forfeit) shown = m.forfeit === side ? 'Forfeit' : '';
+      if (m.forfeit) shown = m.forfeit === side ? this.t('match.forfeit') : '';
       // The points say more than "1–0" when there is only one game.
       else if (m.games.length) shown = String(m.bestOf === 1 ? m.games[0][side] : score[side]);
       return {
@@ -93,11 +95,11 @@ export class MatchCard {
 
   protected readonly when = computed(() => {
     const m = this.match();
-    if (this.state().state === 'skipped') return 'Not needed';
+    if (this.state().state === 'skipped') return this.t('match.notNeeded');
     const parts = [
-      m.startAt && `${formatDay(m.startAt)}, ${timeRange(m.startAt, m.endAt)}`,
+      m.startAt && `${this.i18n.day(m.startAt)}, ${timeRange(m.startAt, m.endAt)}`,
       m.venueId && this.store.venues().get(m.venueId),
-      m.ifNeeded && 'if needed',
+      m.ifNeeded && this.t('match.ifNeeded'),
     ];
     return parts.filter(Boolean).join(', ');
   });

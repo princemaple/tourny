@@ -7,7 +7,8 @@ import {hasResult} from '../../../shared/results';
 import {clashes, schedule} from '../../../shared/schedule';
 import type {Match, ScheduleInput, ScheduleRule, SlotRule, Stage} from '../../../shared/types';
 import {Api} from '../api';
-import {formatDay, plural, timeRange} from '../format';
+import {timeRange} from '../format';
+import {I18n} from '../i18n/i18n';
 import {Icon} from '../ui/icon';
 import type {TournamentStore} from './store';
 
@@ -18,11 +19,11 @@ export type ScheduleDialogData = {stage: Stage; store: TournamentStore};
   imports: [FormsModule, CdkDropList, CdkDrag, Icon],
   template: `
     <div class="flex flex-col gap-6 p-6">
-      <h2 id="dialog-title">Schedule {{ data.stage.name }}</h2>
+      <h2 id="dialog-title">{{ t('plan.title', {stage: data.stage.name}) }}</h2>
       <div class="grid gap-8 lg:grid-cols-2">
         <div class="flex flex-col gap-6">
           <section>
-            <h3 class="mb-2">Playing sessions</h3>
+            <h3 class="mb-2">{{ t('plan.sessions') }}</h3>
             <ul class="divide-line border-line divide-y border-y">
               @for (r of rules(); track r; let i = $index) {
                 <li class="flex items-start gap-2 py-2">
@@ -30,7 +31,7 @@ export type ScheduleDialogData = {stage: Stage; store: TournamentStore};
                   <button
                     type="button"
                     class="btn-icon"
-                    [attr.aria-label]="'Remove: ' + describe(r)"
+                    [attr.aria-label]="t('plan.remove', {session: describe(r)})"
                     (click)="removeRule(i)"
                   >
                     <tn-icon name="close" />
@@ -38,7 +39,7 @@ export type ScheduleDialogData = {stage: Stage; store: TournamentStore};
                 </li>
               } @empty {
                 <li class="text-soft py-3">
-                  Add when you can play, and the matches fill in by themselves.
+                  {{ t('plan.empty') }}
                 </li>
               }
             </ul>
@@ -47,7 +48,7 @@ export type ScheduleDialogData = {stage: Stage; store: TournamentStore};
           <form #f="ngForm" class="grid grid-cols-2 gap-3" (ngSubmit)="addSession(f)">
             @if (venues.length) {
               <fieldset class="col-span-2">
-                <legend class="mb-1 text-sm font-medium">Venues</legend>
+                <legend class="mb-1 text-sm font-medium">{{ t('venues') }}</legend>
                 <div class="flex flex-wrap gap-x-4 gap-y-1">
                   @for (v of venues; track v.id) {
                     <label class="flex min-h-8 items-center gap-2">
@@ -65,25 +66,24 @@ export type ScheduleDialogData = {stage: Stage; store: TournamentStore};
               </fieldset>
             } @else {
               <p class="text-soft col-span-2 text-sm">
-                No venues yet, so matches are played one at a time. Add venues to play several at
-                once.
+                {{ t('plan.noVenues') }}
               </p>
             }
             <label class="field">
-              Date
+              {{ t('plan.date') }}
               <input class="input" type="date" name="startOn" required [(ngModel)]="form.startOn" />
             </label>
             <span></span>
             <label class="field">
-              First match
+              {{ t('plan.first') }}
               <input class="input" type="time" name="startAt" required [(ngModel)]="form.startAt" />
             </label>
             <label class="field">
-              Finish by
+              {{ t('plan.finish') }}
               <input class="input" type="time" name="endAt" [(ngModel)]="form.endAt" />
             </label>
             <label class="field">
-              Match length, minutes
+              {{ t('plan.length') }}
               <input
                 class="input"
                 type="number"
@@ -94,7 +94,7 @@ export type ScheduleDialogData = {stage: Stage; store: TournamentStore};
               />
             </label>
             <label class="field">
-              Break after, minutes
+              {{ t('plan.break') }}
               <input
                 class="input"
                 type="number"
@@ -105,20 +105,20 @@ export type ScheduleDialogData = {stage: Stage; store: TournamentStore};
               />
             </label>
             <label class="field">
-              Repeat every, days
+              {{ t('plan.repeat') }}
               <input
                 class="input"
                 type="number"
                 name="repeatDays"
                 min="1"
                 max="365"
-                placeholder="Don't repeat"
+                [placeholder]="t('plan.noRepeat')"
                 [(ngModel)]="form.repeatDays"
               />
             </label>
             @if (form.repeatDays) {
               <label class="field">
-                Until
+                {{ t('plan.until') }}
                 <input
                   class="input"
                   type="date"
@@ -129,7 +129,7 @@ export type ScheduleDialogData = {stage: Stage; store: TournamentStore};
               </label>
             }
             <button class="btn col-span-2 justify-self-start" [disabled]="f.invalid">
-              Add session
+              {{ t('plan.addSession') }}
             </button>
           </form>
 
@@ -139,31 +139,30 @@ export type ScheduleDialogData = {stage: Stage; store: TournamentStore};
             (ngSubmit)="addDaysOff(x)"
           >
             <label class="field">
-              No matches from
+              {{ t('plan.offFrom') }}
               <input class="input" type="date" name="startOn" required ngModel #from="ngModel" />
             </label>
             <label class="field">
-              To
+              {{ t('plan.offTo') }}
               <input class="input" type="date" name="endOn" required ngModel [min]="from.value" />
             </label>
             <button class="btn col-span-2 justify-self-start" [disabled]="x.invalid">
-              Add days off
+              {{ t('plan.addOff') }}
             </button>
           </form>
         </div>
 
         <section>
-          <h3>Matches</h3>
+          <h3>{{ t('plan.matches') }}</h3>
           <p class="text-soft mb-2 text-sm">
-            Drag to change the order.
+            {{ t('plan.drag') }}
             @if (played.length) {
-              {{ count(played.length, 'match', 'matches') }} with a result keep their times.
+              {{ t('plan.kept', {count: played.length}) }}
             }
           </p>
           @if (unplaced(); as n) {
             <p class="text-fault mb-2 font-medium" role="status">
-              {{ count(n, "match doesn't", "matches don't") }} fit. Add a session, or repeat one for
-              longer.
+              {{ t('plan.unplaced', {count: n}) }}
             </p>
           }
           <ol
@@ -188,15 +187,18 @@ export type ScheduleDialogData = {stage: Stage; store: TournamentStore};
         </section>
       </div>
       <div class="flex justify-end gap-2">
-        <button type="button" class="btn" (click)="ref.close()">Cancel</button>
+        <button type="button" class="btn" (click)="ref.close()">{{ t('cancel') }}</button>
         <button type="button" class="btn btn-main" [disabled]="api.busy()" (click)="save()">
-          Save schedule
+          {{ t('plan.save') }}
         </button>
       </div>
     </div>
   `,
 })
 export class ScheduleDialog {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   protected readonly data = inject<ScheduleDialogData>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
   protected readonly api = inject(Api);
@@ -222,7 +224,6 @@ export class ScheduleDialog {
   );
   protected readonly clashing = computed(() => clashes([...this.preview(), ...this.#others]));
 
-  protected readonly count = plural;
   protected form = this.#blankSession();
 
   /** Round by round across groups, so that every group moves along together. */
@@ -294,21 +295,23 @@ export class ScheduleDialog {
   }
 
   protected describe(r: ScheduleRule): string {
+    const {t, i18n} = this;
+    const start = i18n.day(r.startOn);
     if (r.type === 'exclude') {
       return r.startOn === r.endOn
-        ? `No matches on ${formatDay(r.startOn)}`
-        : `No matches from ${formatDay(r.startOn)} to ${formatDay(r.endOn)}`;
+        ? t('plan.off', {day: start})
+        : t('plan.offRange', {start, end: i18n.day(r.endOn)});
     }
-    const names = r.venueIds
-      .map(id => this.#store.venues().get(id))
-      .filter(Boolean)
-      .join(', ');
-    let text = `${formatDay(r.startOn)}, ${r.startAt}${r.endAt ? `–${r.endAt}` : ' onwards'}`;
-    if (r.duration) text += `, ${r.duration} minutes each`;
-    if (r.gap) text += ` with ${r.gap} between`;
-    if (r.repeatDays) text += `, every ${plural(r.repeatDays, 'day')}`;
-    if (r.repeatDays && r.endOn) text += ` until ${formatDay(r.endOn)}`;
-    return names ? `${text}. ${names}` : text;
+    const parts = [
+      start,
+      r.endAt ? `${r.startAt}–${r.endAt}` : t('plan.onwards', {start: r.startAt}),
+      r.duration && t('plan.each', {count: r.duration}),
+      r.gap && t('plan.between', {count: r.gap}),
+      r.repeatDays && t('plan.every', {count: r.repeatDays}),
+      r.repeatDays && r.endOn && t('plan.last', {day: i18n.day(r.endOn)}),
+      ...r.venueIds.map(id => this.#store.venues().get(id)),
+    ];
+    return parts.filter(Boolean).join(', ');
   }
 
   protected title(m: Match) {
@@ -317,13 +320,14 @@ export class ScheduleDialog {
       side => this.#store.slot(m, side, siblings).name,
     );
     const group = this.data.stage.groups.find(g => g.id === m.groupId)!;
-    return `${l} v ${r}${this.data.stage.groups.length > 1 ? ` (${group.name})` : ''}`;
+    const title = this.t('match.versus', {left: l, right: r});
+    return this.data.stage.groups.length > 1 ? `${title} (${group.name})` : title;
   }
 
   protected when(m: Match) {
-    if (!m.startAt) return 'No time';
+    if (!m.startAt) return this.t('plan.noTime');
     const venue = m.venueId && this.#store.venues().get(m.venueId);
-    return `${formatDay(m.startAt)}, ${timeRange(m.startAt, m.endAt)}${venue ? `, ${venue}` : ''}`;
+    return `${this.i18n.day(m.startAt)},  ${timeRange(m.startAt, m.endAt)}${venue ? `, ${venue}` : ''}`;
   }
 
   protected async save() {

@@ -1,23 +1,22 @@
 import {outcome} from '../../../shared/results';
 import type {Stage} from '../../../shared/types';
+import type {I18n} from '../i18n/i18n';
 import type {TournamentStore} from './store';
 
-function rows(stage: Stage, store: TournamentStore): string[][] {
-  const header =
-    'Match,Group,Round,Date,Start,End,Venue,Participant 1,Participant 2,Score 1,Score 2,Games'.split(
-      ',',
-    );
+type Translate = I18n['t'];
+
+function rows(stage: Stage, store: TournamentStore, t: Translate): string[][] {
+  const header = t('csv.columns').split('|');
   const groups = new Map(stage.groups.map(g => [g.id, g.name]));
   return [
     header,
     ...stage.matches.map(m => {
       const siblings = stage.matches.filter(s => s.groupId === m.groupId);
       const {score} = outcome(m, stage.type);
-      const bracket = {main: '', upper: 'Upper ', lower: 'Lower ', final: 'Final '}[m.bracket];
       return [
         String(m.seq),
         groups.get(m.groupId) ?? '',
-        `${bracket}${m.round}`,
+        m.bracket === 'main' ? String(m.round) : t(`csv.${m.bracket}`, {n: m.round}),
         m.startAt?.slice(0, 10) ?? '',
         m.startAt?.slice(11) ?? '',
         m.endAt?.slice(11) ?? '',
@@ -26,7 +25,7 @@ function rows(stage: Stage, store: TournamentStore): string[][] {
         store.slot(m, 'right', siblings).name,
         m.games.length ? String(score.left) : '',
         m.games.length ? String(score.right) : '',
-        m.forfeit ? 'Forfeit' : m.games.map(g => `${g.left}:${g.right}`).join(' '),
+        m.forfeit ? t('match.forfeit') : m.games.map(g => `${g.left}:${g.right}`).join(' '),
       ];
     }),
   ];
@@ -36,13 +35,13 @@ function rows(stage: Stage, store: TournamentStore): string[][] {
 const safe = (cell: string) => (/^[=+\-@]/.test(cell) ? `'${cell}` : cell);
 
 /** Tab-separated, so that it pastes into spreadsheet cells. */
-export const toTable = (stage: Stage, store: TournamentStore) =>
-  rows(stage, store)
+export const toTable = (stage: Stage, store: TournamentStore, t: Translate) =>
+  rows(stage, store, t)
     .map(r => r.map(cell => safe(cell).replace(/[\t\n]/g, ' ')).join('\t'))
     .join('\n');
 
-export const toCsv = (stage: Stage, store: TournamentStore) =>
-  rows(stage, store)
+export const toCsv = (stage: Stage, store: TournamentStore, t: Translate) =>
+  rows(stage, store, t)
     .map(r => r.map(cell => `"${safe(cell).replaceAll('"', '""')}"`).join(','))
     .join('\r\n');
 

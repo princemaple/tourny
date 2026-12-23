@@ -4,7 +4,7 @@ import {isComplete} from '../../../shared/results';
 import {groupSize, placing} from '../../../shared/standings';
 import type {Group, Match, Stage} from '../../../shared/types';
 import {Api} from '../api';
-import {plural, STAGE_TYPES} from '../format';
+import {I18n} from '../i18n/i18n';
 import {Dialogs} from '../ui/dialogs';
 import {Toaster} from '../ui/toasts';
 import {Bracket} from './bracket';
@@ -31,27 +31,27 @@ type GroupView = {group: Group; matches: Match[]; rounds: Match[][]; through: st
         @if (store.canEdit()) {
           @if (stage().matches.length) {
             <button type="button" class="btn btn-main" (click)="openSchedule()">
-              Schedule matches
+              {{ t('stage.schedule') }}
             </button>
           } @else if (hasMembers()) {
             <button type="button" class="btn btn-main" [disabled]="api.busy()" (click)="draw()">
-              Draw matches
+              {{ t('stage.draw') }}
             </button>
           }
         }
-        @if (stage().matches.length) {
-          <button type="button" class="btn" (click)="copy()">Copy for spreadsheet</button>
-          <button type="button" class="btn" (click)="csv()">Download CSV</button>
+        @if (exports() && stage().matches.length) {
+          <button type="button" class="btn" (click)="copy()">{{ t('stage.copy') }}</button>
+          <button type="button" class="btn" (click)="csv()">{{ t('stage.csv') }}</button>
         }
       </div>
     </div>
 
     @if (store.canEdit()) {
       <details class="border-line border-y py-3" [open]="!stage().matches.length || !!outdated()">
-        <summary class="font-sign text-xl font-semibold">Groups and seeding</summary>
+        <summary class="font-sign text-xl font-semibold">{{ t('stage.seeding') }}</summary>
         <div class="mt-4 flex flex-col gap-4">
           @if (!stage().groups.length) {
-            <p class="note">{{ fillHint() }} Add groups first if you want more than one.</p>
+            <p class="note">{{ fillHint() }} {{ t('stage.groupsHint') }}</p>
           }
           @if (outdated(); as text) {
             <p class="text-fault font-medium" role="status">{{ text }}</p>
@@ -64,7 +64,7 @@ type GroupView = {group: Group; matches: Match[]; rounds: Match[][]; through: st
               [disabled]="api.busy()"
               (click)="store.change('POST', path('groups'))"
             >
-              Add group
+              {{ t('stage.addGroup') }}
             </button>
             <button
               type="button"
@@ -73,11 +73,11 @@ type GroupView = {group: Group; matches: Match[]; rounds: Match[][]; through: st
               [disabled]="api.busy()"
               (click)="store.change('POST', path('fill'))"
             >
-              {{ previous() ? 'Fill from ' + previous()!.name : 'Fill with all participants' }}
+              {{ fillLabel() }}
             </button>
             @if (stage().matches.length) {
               <button type="button" class="btn" [disabled]="api.busy()" (click)="draw()">
-                Draw matches again
+                {{ t('stage.redraw') }}
               </button>
               <button
                 type="button"
@@ -85,56 +85,66 @@ type GroupView = {group: Group; matches: Match[]; rounds: Match[][]; through: st
                 [disabled]="api.busy()"
                 (click)="clear()"
               >
-                Clear matches
+                {{ t('stage.clear') }}
               </button>
             }
           </div>
         </div>
       </details>
     } @else if (!stage().matches.length) {
-      <p class="note">The matches for this stage haven't been drawn yet.</p>
+      <p class="note">{{ t('stage.undrawn') }}</p>
     }
 
-    @for (g of groups(); track g.group.id) {
-      <section class="flex flex-col gap-4">
-        @if (groups().length > 1) {
-          <h3 class="text-2xl">Group {{ g.group.name }}</h3>
-        }
-        @if (g.through; as ids) {
-          <p class="text-lg">
-            <span class="border-ball border-l-6 pl-2 font-semibold">{{ nameList(ids) }}</span>
-            {{
-              next()
-                ? ids.length === 1
-                  ? 'goes through'
-                  : 'go through'
-                : ids.length === 1
-                  ? 'wins'
-                  : 'finish on top'
-            }}
-          </p>
-        }
-        @if (stage().type === 'round_robin') {
-          <tn-standings-table class="max-w-4xl" [group]="g.group" [matches]="g.matches" />
-          <div class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-4 gap-y-6">
-            @for (round of g.rounds; track $index) {
-              <section class="flex flex-col gap-2">
-                <h4 class="font-medium">Round {{ $index + 1 }}</h4>
-                @for (m of round; track m.id) {
-                  <tn-match-card [match]="m" [stage]="stage()" />
-                }
-              </section>
-            }
-          </div>
-        } @else {
-          <tn-bracket [stage]="stage()" [matches]="g.matches" />
-        }
-      </section>
-    }
+    <div
+      [class]="
+        pairs()
+          ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,20.5rem),1fr))] gap-6'
+          : 'flex flex-col gap-8'
+      "
+    >
+      @for (g of groups(); track g.group.id) {
+        <section class="flex flex-col gap-4">
+          @if (groups().length > 1) {
+            <h3 class="text-2xl">{{ t('group.title', {name: g.group.name}) }}</h3>
+          }
+          @if (g.through; as ids) {
+            <p class="text-lg">
+              <span class="border-ball border-l-6 pl-2 font-semibold">
+                {{
+                  t(next() ? 'stage.through' : ids.length > 1 ? 'stage.top' : 'stage.wins', {
+                    names: nameList(ids),
+                    count: ids.length,
+                  })
+                }}
+              </span>
+            </p>
+          }
+          @if (stage().type === 'round_robin') {
+            <tn-standings-table class="max-w-4xl" [group]="g.group" [matches]="g.matches" />
+            <div class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-4 gap-y-6">
+              @for (round of g.rounds; track $index) {
+                <section class="flex flex-col gap-2">
+                  <h4 class="font-medium">{{ t('stage.round', {n: $index + 1}) }}</h4>
+                  @for (m of round; track m.id) {
+                    <tn-match-card [match]="m" [stage]="stage()" />
+                  }
+                </section>
+              }
+            </div>
+          } @else {
+            <tn-bracket [stage]="stage()" [matches]="g.matches" />
+          }
+        </section>
+      }
+    </div>
   `,
 })
 export class StageView {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   readonly stage = input.required<Stage>();
+  readonly exports = input(true);
   protected readonly store = inject(TournamentStore);
   protected readonly api = inject(Api);
   readonly #dialogs = inject(Dialogs);
@@ -149,28 +159,35 @@ export class StageView {
 
   protected readonly summary = computed(() => {
     const s = this.stage();
-    const count = s.matches.length ? `, ${plural(s.matches.length, 'match', 'matches')}` : '';
-    return `${STAGE_TYPES[s.type]}${count}`;
+    const type = this.t(`type.${s.type}`);
+    const count = s.matches.length;
+    return count ? `${type}, ${this.t('count.matches', {count})}` : type;
+  });
+
+  protected readonly fillLabel = computed(() => {
+    const previous = this.previous();
+    return previous ? this.t('stage.fillFrom', {stage: previous.name}) : this.t('stage.fillAll');
   });
 
   protected readonly fillHint = computed(() => {
     const previous = this.previous();
     return previous
-      ? `Fill this stage with the places that go through from ${previous.name}. You can draw and schedule it now, and the names appear as ${previous.name} is played.`
-      : 'Fill this stage with your participants, in their seeding order.';
+      ? this.t('stage.fillHintFrom', {stage: previous.name})
+      : this.t('stage.fillHint');
+  });
+
+  /** Knockouts of one match each, which fit side by side. */
+  protected readonly pairs = computed(() => {
+    const {type, groups} = this.stage();
+    return type === 'elimination' && groups.length > 1 && groups.every(g => groupSize(g) <= 2);
   });
 
   /** The stage before was rearranged after this one was filled. */
   protected readonly outdated = computed(() => {
     const {extra} = this.store.placeChanges(this.stage());
     if (!extra.length) return null;
-    const list = new Intl.ListFormat('en').format(
-      new Set(extra.map(p => this.store.place(p).origin)),
-    );
-    const source = this.previous()
-      ? `Fill from ${this.previous()!.name}`
-      : 'Fill with all participants';
-    return `No longer going through: ${list}. Use “${source}” to update this stage.`;
+    const list = this.i18n.list(new Set(extra.map(p => this.store.place(p).origin)));
+    return this.t('stage.outdated', {list, button: this.fillLabel()});
   });
 
   protected readonly groups = computed((): GroupView[] => {
@@ -189,7 +206,7 @@ export class StageView {
 
   protected readonly path = (action: string) => `stages/${this.stage().id}/${action}`;
   protected readonly nameList = (ids: string[]) =>
-    new Intl.ListFormat('en').format(ids.map(id => this.store.names().get(id) ?? ''));
+    this.i18n.list(ids.map(id => this.store.names().get(id) ?? ''));
 
   protected draw() {
     return this.store.change('POST', this.path('matches'));
@@ -209,15 +226,15 @@ export class StageView {
 
   protected async copy() {
     try {
-      await navigator.clipboard.writeText(toTable(this.stage(), this.store));
-      this.#toaster.show('Copied. Paste it into a spreadsheet.');
+      await navigator.clipboard.writeText(toTable(this.stage(), this.store, this.t));
+      this.#toaster.show(this.t('stage.copied'));
     } catch {
-      this.#toaster.show("Your browser didn't allow copying. Download the CSV instead.", true);
+      this.#toaster.show(this.t('stage.cantCopy'), true);
     }
   }
 
   protected csv() {
     const name = `${this.store.tournament()!.name} - ${this.stage().name}`;
-    download(`${name.replace(/[\\/:*?"<>|]/g, ' ')}.csv`, toCsv(this.stage(), this.store));
+    download(`${name.replace(/[\\/:*?"<>|]/g, ' ')}.csv`, toCsv(this.stage(), this.store, this.t));
   }
 }

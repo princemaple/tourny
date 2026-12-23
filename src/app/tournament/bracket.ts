@@ -1,6 +1,7 @@
-import {Component, computed, input} from '@angular/core';
+import {Component, computed, input, inject} from '@angular/core';
 
 import type {Match, Stage} from '../../../shared/types';
+import {I18n} from '../i18n/i18n';
 import {MatchCard} from './match-card';
 
 const CARD = {width: 232, height: 82};
@@ -18,7 +19,7 @@ type Placed = {match: Match; x: number; y: number};
     class: 'block max-w-full overflow-x-auto bg-court',
     tabindex: '0',
     role: 'group',
-    'aria-label': 'Bracket',
+    '[attr.aria-label]': "t('bracket.label')",
   },
   template: `
     <div
@@ -60,6 +61,9 @@ type Placed = {match: Match; x: number; y: number};
   `,
 })
 export class Bracket {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   readonly stage = input.required<Stage>();
   readonly matches = input.required<Match[]>();
   protected readonly cardWidth = CARD.width;
@@ -129,10 +133,15 @@ export class Bracket {
     }
 
     const titles = [
-      {text: double ? 'Upper bracket' : '', x: pad, y: pad - 8},
-      {text: lower.length ? 'Lower bracket' : '', x: pad, y: lowerTop - 8},
+      {text: double ? this.t('bracket.upper') : '', x: pad, y: pad - 8},
+      {text: lower.length ? this.t('bracket.lower') : '', x: pad, y: lowerTop - 8},
       {
-        text: double ? 'Grand final' : 'Final',
+        // A single match is only a final if it isn't one of many.
+        text: double
+          ? this.t('bracket.grandFinal')
+          : rounds > 1 || this.stage().groups.length === 1
+            ? this.t('bracket.final')
+            : '',
         x: double ? x(lastColumn + 1) : x(rounds - 1),
         y: pad - 8,
       },

@@ -1,7 +1,7 @@
 import {Component, computed, inject} from '@angular/core';
 
 import type {Match, Stage} from '../../../shared/types';
-import {formatDay} from '../format';
+import {I18n} from '../i18n/i18n';
 import {MatchCard} from './match-card';
 import {TournamentStore} from './store';
 
@@ -30,11 +30,14 @@ type Entry = {match: Match; stage: Stage};
         </div>
       </section>
     } @empty {
-      <p class="note">No match has a time yet.</p>
+      <p class="note">{{ t('plan.nothing') }}</p>
     }
   `,
 })
 export class CalendarView {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   readonly #store = inject(TournamentStore);
 
   protected readonly days = computed(() => {
@@ -46,7 +49,7 @@ export class CalendarView {
 
     return [...Map.groupBy(entries, e => e.match.startAt!.slice(0, 10))].map(([date, list]) => ({
       date,
-      title: formatDay(date),
+      title: this.i18n.day(date),
       slots: [...Map.groupBy(list, e => e.match.startAt!.slice(11))].map(([time, entries]) => ({
         time,
         entries,

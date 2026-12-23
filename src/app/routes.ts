@@ -1,6 +1,7 @@
 import {inject} from '@angular/core';
 import {CanActivateFn, Router, Routes} from '@angular/router';
 
+import type {Key} from './i18n/en';
 import {Session} from './session';
 
 const signedIn: CanActivateFn = async (_route, {url}) => {
@@ -15,29 +16,34 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     canActivate: [signedIn],
-    title: 'Your tournaments',
+    title: 'yourTournaments' satisfies Key,
     loadComponent: () => import('./pages/dashboard').then(m => m.Dashboard),
   },
   {
+    path: 'guide',
+    title: 'app.guide' satisfies Key,
+    loadComponent: () => import('./pages/guide').then(m => m.Guide),
+  },
+  {
     path: 'login',
-    title: 'Sign in',
+    title: 'login.tab' satisfies Key,
     loadComponent: () => import('./pages/login').then(m => m.Login),
   },
   {
     path: 'login/verify',
-    title: 'Signing in',
+    title: 'verify.tab' satisfies Key,
     loadComponent: () => import('./pages/verify').then(m => m.Verify),
   },
   {
     path: 'tournaments/new',
     canActivate: [signedIn],
-    title: 'New tournament',
+    title: 'newTournament' satisfies Key,
     loadComponent: () => import('./pages/tournament-form').then(m => m.TournamentForm),
   },
   {
     path: 'tournaments/:id/edit',
     canActivate: [signedIn],
-    title: 'Edit tournament',
+    title: 'form.edit' satisfies Key,
     loadComponent: () => import('./pages/tournament-form').then(m => m.TournamentForm),
   },
   // Shared tournaments open without signing in.
@@ -50,7 +56,7 @@ export const routes: Routes = [
   {path: 'dashboard', redirectTo: ''},
   {
     path: '**',
-    title: 'Page not found',
+    title: 'missing.title' satisfies Key,
     loadComponent: () => import('./pages/not-found').then(m => m.NotFound),
   },
 ];

@@ -1,5 +1,7 @@
 import {Component, inject, Injectable, signal} from '@angular/core';
 
+import {I18n} from '../i18n/i18n';
+
 type Toast = {id: number; text: string; error: boolean};
 
 @Injectable({providedIn: 'root'})
@@ -25,19 +27,22 @@ export class Toaster {
     'aria-live': 'polite',
   },
   template: `
-    @for (t of toaster.toasts(); track t.id) {
+    @for (toast of toaster.toasts(); track toast.id) {
       <button
         type="button"
-        title="Dismiss"
+        [title]="t('dismiss')"
         class="pointer-events-auto max-w-lg rounded-sm px-4 py-3 text-left font-medium text-white shadow-lg"
-        [class]="t.error ? 'bg-fault' : 'bg-ink'"
-        (click)="toaster.dismiss(t.id)"
+        [class]="toast.error ? 'bg-fault' : 'bg-ink'"
+        (click)="toaster.dismiss(toast.id)"
       >
-        {{ t.text }}
+        {{ toast.text }}
       </button>
     }
   `,
 })
 export class Toasts {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   protected readonly toaster = inject(Toaster);
 }

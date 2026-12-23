@@ -5,6 +5,8 @@ import {FormsModule, NgForm} from '@angular/forms';
 
 import {firstValueFrom} from 'rxjs';
 
+import {I18n} from '../i18n/i18n';
+
 type ConfirmData = {title: string; text: string; action: string; danger?: boolean};
 export type Field = {
   name: string;
@@ -52,7 +54,7 @@ export class Dialogs {
       <h2 id="dialog-title">{{ data.title }}</h2>
       <p>{{ data.text }}</p>
       <div class="flex justify-end gap-2">
-        <button type="button" class="btn" (click)="ref.close(false)">Cancel</button>
+        <button type="button" class="btn" (click)="ref.close(false)">{{ t('cancel') }}</button>
         <button
           type="button"
           class="btn"
@@ -66,6 +68,7 @@ export class Dialogs {
   `,
 })
 class ConfirmDialog {
+  protected readonly t = inject(I18n).t;
   protected readonly data = inject<ConfirmData>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
 }
@@ -118,13 +121,16 @@ class ConfirmDialog {
         </label>
       }
       <div class="flex justify-end gap-2">
-        <button type="button" class="btn" (click)="ref.close()">Cancel</button>
+        <button type="button" class="btn" (click)="ref.close()">{{ t('cancel') }}</button>
         <button class="btn btn-main" [disabled]="f.invalid">{{ data.action }}</button>
       </div>
     </form>
   `,
 })
 class PromptDialog {
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   protected readonly data = inject<PromptData>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<unknown>>(DialogRef);
 
