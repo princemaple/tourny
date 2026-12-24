@@ -1,7 +1,7 @@
 import {Component, computed, effect, inject, input, signal} from '@angular/core';
 
 import {newLive, SPORTS} from '../../../shared/scoring';
-import type {Sport} from '../../../shared/types';
+import type {Sport, TeamColors} from '../../../shared/types';
 import {I18n} from '../i18n/i18n';
 import {ScorePad} from '../tournament/score-pad';
 import {TournamentStore} from '../tournament/store';
@@ -36,6 +36,7 @@ const start = (sport: Sport) => ({...newLive(sport), log: NEAR_THE_END[sport]});
         [stage]="stage"
         [live]="live()"
         (log)="log($event)"
+        (recolor)="recolor($event)"
       >
         <span class="flex-1"></span>
         <button type="button" class="btn min-h-12" (click)="pick(live().sport)">
@@ -61,6 +62,10 @@ export class TryScoring {
 
   protected pick(sport: Sport) {
     this.live.set(start(sport));
+  }
+
+  protected recolor(colors: TeamColors) {
+    this.live.update(l => ({...l, colors}));
   }
 
   protected log(log: string) {

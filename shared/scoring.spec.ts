@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 
-import {scoreboard} from './scoring.ts';
-import type {Live} from './types.ts';
+import {lastColors, scoreboard} from './scoring.ts';
+import type {Live, Match, TeamColors} from './types.ts';
 
 const base: Live = {
   sport: 'badminton',
@@ -184,5 +184,28 @@ describe('basketball', () => {
     expect(['.', '..', '...'].map(log => play(log).changeEnds)).toEqual([false, true, false]);
     expect(play('1....', {}, 3)).toMatchObject({done: false, period: 1});
     expect(play('1....1....', {}, 3).done).toBe(true);
+  });
+});
+
+describe('team colours', () => {
+  const match = (left: string | null, right: string | null, colors?: TeamColors) =>
+    ({left, right, live: colors ? {...base, sport: 'basketball', colors} : null}) as Match;
+  const usual = {left: 'light', right: 'dark'};
+
+  it('starts basketball as light against dark, and others the same', () => {
+    expect(lastColors([], match('a', 'b'), 'basketball')).toEqual(usual);
+    expect(lastColors([], match('a', 'b'), 'tennis')).toEqual({left: 'blue', right: 'blue'});
+  });
+
+  it('keeps what a team wore last, on whichever side it is now', () => {
+    const played = [match('a', 'b', {left: 'red', right: 'dark'})];
+    expect(lastColors(played, match('c', 'a'), 'basketball')).toEqual({
+      left: 'light',
+      right: 'red',
+    });
+    expect(lastColors(played, match('a', 'c'), 'tennis')).toEqual({left: 'blue', right: 'blue'});
+    // Both would be dark.
+    expect(lastColors(played, match('b', 'c'), 'basketball')).toEqual(usual);
+    expect(lastColors(played, match(null, null), 'basketball')).toEqual(usual);
   });
 });

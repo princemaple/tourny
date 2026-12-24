@@ -351,6 +351,11 @@ describe('tournament', () => {
     t = await c.ok('PUT', url, live(L(30)));
     expect((await match(2)).left).toBe(semi.left);
 
+    // Colours are saved with the taps.
+    const colors = {left: 'light', right: 'dark'};
+    expect(await c.ok('PUT', url, live(L(30), {colors}))).toEqual({});
+    expect((await match()).live!.colors).toEqual(colors);
+
     // Taking back the winning point asks first once the next match has started.
     const other = t.stages[0].matches[1];
     await c.ok('PUT', `${base}/matches/${other.id}`, {forfeit: 'right'});
@@ -369,6 +374,8 @@ describe('tournament', () => {
     await c.fails(400, 'PUT', url, live('9'));
     await c.fails(400, 'PUT', url, live('', {sport: 'curling'}));
     await c.fails(400, 'PUT', url, live('', {max: 14}));
+    await c.fails(400, 'PUT', url, live('', {colors: {left: 'light', right: 'plaid'}}));
+    await c.fails(400, 'PUT', url, live('', {colors: {left: 'light'}}));
     await (await signedIn()).fails(404, 'PUT', url, live('1'));
     await new Client().fails(401, 'PUT', url, live('1'));
   });

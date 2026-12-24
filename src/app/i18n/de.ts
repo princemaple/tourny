@@ -485,6 +485,17 @@ export const de: Messages = {
     'Badminton, Tischtennis und Tennis behalten Aufschlag, Seitenwechsel, Einstand und Tiebreaks im Blick. Basketball zählt 1, 2 oder 3 Punkte und Fouls pro Abschnitt, mit Verlängerung bei Gleichstand.',
   'guide.scoring3':
     'Bei Sätzen bis zu einer Punktzahl legst du [[score.to]] und [[score.max]] fest. Soll einfach bis 21 gespielt werden, gib zweimal 21 ein. Für Volleyball, Pickleball, Squash und Ähnliches wähle [[sport.other]].',
+  'score.colors': 'Teamfarben',
+  'color.blue': 'Blau',
+  'color.light': 'Hell',
+  'color.dark': 'Dunkel',
+  'color.red': 'Rot',
+  'color.orange': 'Orange',
+  'color.yellow': 'Gelb',
+  'color.green': 'Grün',
+  'color.purple': 'Lila',
+  'guide.scoringColors':
+    'Unter [[score.colors]] gibst du jeder Seite eine eigene Farbe, zum Beispiel Hell und Dunkel beim Basketball. Auch der Großbildschirm zeigt sie, und du kannst sie während des Spiels ändern.',
   'score.foul': 'Foul',
   'screen.open': 'Großbildschirm',
   'screen.full': 'Vollbild',

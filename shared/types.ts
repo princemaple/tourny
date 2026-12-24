@@ -6,6 +6,18 @@ export type Game = {left: number; right: number};
 
 export type Sport = 'badminton' | 'table_tennis' | 'tennis' | 'basketball' | 'other';
 
+/** What a side wears, or close to it. Blue is the colour of the court. */
+export type TeamColor =
+  | 'blue'
+  | 'light'
+  | 'dark'
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'green'
+  | 'purple';
+export type TeamColors = Record<Side, TeamColor>;
+
 /** A match scored point by point: the rules it is played by, and every tap so far. */
 export type Live = {
   sport: Sport;
@@ -21,6 +33,8 @@ export type Live = {
   superTiebreak: boolean;
   /** Basketball: 4 quarters or 2 halves. */
   periods: number;
+  /** Matches scored before there were colours have none. See `teamColors` in scoring.ts. */
+  colors?: TeamColors;
   /** See `LOG` in scoring.ts. */
   log: string;
 };

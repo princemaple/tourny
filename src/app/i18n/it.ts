@@ -475,6 +475,17 @@ export const it: Messages = {
     'Badminton, tennistavolo e tennis tengono conto di servizio, cambi campo, parità e tie-break. La pallacanestro aggiunge 1, 2 o 3 punti e conta i falli per periodo, con i supplementari in caso di parità.',
   'guide.scoring3':
     'Per i set a un certo numero di punti decidi tu [[score.to]] e [[score.max]]. Per giocare semplicemente a 21, scrivi 21 in entrambi. Per pallavolo, pickleball, squash e simili scegli [[sport.other]].',
+  'score.colors': 'Colori delle squadre',
+  'color.blue': 'Blu',
+  'color.light': 'Chiaro',
+  'color.dark': 'Scuro',
+  'color.red': 'Rosso',
+  'color.orange': 'Arancione',
+  'color.yellow': 'Giallo',
+  'color.green': 'Verde',
+  'color.purple': 'Viola',
+  'guide.scoringColors':
+    'In [[score.colors]] puoi dare a ogni lato il suo colore, ad esempio chiaro e scuro nel basket. Compaiono anche sullo schermo grande e puoi cambiarli durante la partita.',
   'score.foul': 'Fallo',
   'screen.open': 'Schermo grande',
   'screen.full': 'Schermo intero',

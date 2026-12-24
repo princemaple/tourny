@@ -468,6 +468,17 @@ export const ja: Messages = {
     'バドミントン、卓球、テニスでは、サーブ、コートチェンジ、デュース、タイブレークを自動で管理します。バスケットボールでは1点、2点、3点を加え、ピリオドごとにファウルを数え、同点なら延長に入ります。',
   'guide.scoring3':
     '点数制の競技では[[score.to]]と[[score.max]]を自由に設定できます。単純に21点先取にするなら、両方に21と入力します。バレーボール、ピックルボール、スカッシュなどは[[sport.other]]を選んでください。',
+  'score.colors': 'チームカラー',
+  'color.blue': '青',
+  'color.light': '淡色',
+  'color.dark': '濃色',
+  'color.red': '赤',
+  'color.orange': 'オレンジ',
+  'color.yellow': '黄',
+  'color.green': '緑',
+  'color.purple': '紫',
+  'guide.scoringColors':
+    '[[score.colors]]で、バスケットボールの淡色と濃色のように、それぞれのサイドの色を選べます。大画面にも表示され、試合中でも変更できます。',
   'score.foul': 'ファウル',
   'screen.open': '大画面',
   'screen.full': '全画面表示',
