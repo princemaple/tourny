@@ -3,9 +3,10 @@ import {Component, computed, inject, input, output} from '@angular/core';
 
 import {scoreboard, teamColors} from '../../../shared/scoring';
 import type {Game, Live, Match, Side, Stage} from '../../../shared/types';
+import {clockText} from '../format';
 import type {Key} from '../i18n/en';
 import {I18n} from '../i18n/i18n';
-import {clockText, countdown} from './countdown';
+import {countdown} from './countdown';
 import {TournamentStore} from './store';
 
 const SIDES: Side[] = ['left', 'right'];
@@ -52,17 +53,6 @@ const wins = (games: Game[], side: Side) =>
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
     }
-    /* The timer takes some of the height. */
-    .timed + .halves {
-      --tallest: 50cqh;
-    }
-    /* The other text can't get much smaller on a board this short. */
-    @container (max-height: 15rem) {
-      .halves,
-      .timed + .halves {
-        --tallest: 38cqh;
-      }
-    }
     .timed > :last-child {
       text-align: right;
     }
@@ -90,7 +80,7 @@ const wins = (games: Game[], side: Side) =>
     }
     .halves {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template: minmax(0, 1fr) / 1fr 1fr;
       border: min(0.7cqw, 1cqh) solid white;
     }
     .half {
@@ -151,8 +141,16 @@ const wins = (games: Game[], side: Side) =>
       border-radius: 50%;
       background: var(--team-mark);
     }
+    /* What the name and the line below leave free. The points fill it. */
+    .middle {
+      container-type: size;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+    }
     .points {
-      font-size: min(calc(88cqw / var(--digits)), var(--tallest, 58cqh));
+      font-size: min(calc(190cqw / var(--digits)), 108cqh);
       font-variant-numeric: tabular-nums;
       line-height: 0.85;
       animation: land 0.28s ease-out;
@@ -188,19 +186,19 @@ const wins = (games: Game[], side: Side) =>
   `,
   template: `
     <div class="court" [style.--digits]="digits()">
-      <div class="strip pb-1" [class.timed]="seconds() !== null">
+      <div class="strip pb-1" [class.timed]="left() !== null">
         <span>{{ where() }}</span>
-        @if (seconds(); as s) {
+        @if (left(); as ms) {
           <span
             class="clock"
             role="timer"
             [class.paused]="!live().clock?.since"
-            [class.closing]="s <= 10"
+            [class.closing]="ms <= 10_000"
             [title]="t(live().clock?.since ? 'score.timer' : 'score.timerPaused')"
-            >{{ clockText(s) }}</span
+            >{{ clockText(ms) }}</span
           >
-        } @else if (seconds() === 0) {
-          <span class="clock up" role="timer" [title]="t('score.timer')">0:00</span>
+        } @else if (left() === 0) {
+          <span class="clock up" role="timer" [title]="t('score.timer')">{{ clockText(0) }}</span>
         }
         <span role="status">{{ headline() }}</span>
       </div>
@@ -249,10 +247,12 @@ const wins = (games: Game[], side: Side) =>
         }
         <span>{{ name(side) }}</span>
       </span>
-      <!-- Tracked by its value, so that a new number lands with a little bounce. -->
-      @for (value of [shown(side)]; track value) {
-        <span class="points">{{ value }}</span>
-      }
+      <span class="middle">
+        <!-- Tracked by its value, so that a new number lands with a little bounce. -->
+        @for (value of [shown(side)]; track value) {
+          <span class="points">{{ value }}</span>
+        }
+      </span>
       <span class="below">
         @if (board().set; as set) {
           <span class="set tabular-nums">{{ gamesInSet(set, side) }}</span>
@@ -284,7 +284,7 @@ export class ScoreboardView {
   protected readonly board = computed(() => scoreboard(this.live(), this.match().bestOf));
   protected readonly order = computed(() => (this.swapped() ? SIDES.toReversed() : SIDES));
 
-  protected readonly seconds = countdown(this.live);
+  protected readonly left = countdown(this.live);
   protected readonly clockText = clockText;
 
   protected readonly colors = computed(() => teamColors(this.live()));
