@@ -470,6 +470,17 @@ export const ko: Messages = {
     '배드민턴, 탁구, 테니스는 서브, 코트 체인지, 듀스, 타이브레이크를 알아서 챙깁니다. 농구는 1, 2, 3점을 더하고 피리어드별 파울을 세며, 동점이면 연장으로 넘어갑니다.',
   'guide.scoring3':
     '점수제 종목은 [[score.to]], [[score.max]] 항목을 직접 정할 수 있습니다. 단순히 21점 선취로 하려면 두 곳에 모두 21을 입력하세요. 배구, 피클볼, 스쿼시 같은 종목은 [[sport.other]] 항목을 고르세요.',
+  'score.colors': '팀 색상',
+  'color.blue': '파란색',
+  'color.light': '밝은색',
+  'color.dark': '어두운색',
+  'color.red': '빨간색',
+  'color.orange': '주황색',
+  'color.yellow': '노란색',
+  'color.green': '초록색',
+  'color.purple': '보라색',
+  'guide.scoringColors':
+    '[[score.colors]]에서 농구의 밝은색 팀과 어두운색 팀처럼 양쪽의 색을 정할 수 있습니다. 대형 화면에도 표시되며 경기 중에도 바꿀 수 있습니다.',
   'score.foul': '파울',
   'screen.open': '대형 화면',
   'screen.full': '전체 화면',

@@ -1,7 +1,7 @@
 import {NgTemplateOutlet} from '@angular/common';
 import {Component, computed, inject, input, output} from '@angular/core';
 
-import {scoreboard} from '../../../shared/scoring';
+import {scoreboard, teamColors} from '../../../shared/scoring';
 import type {Game, Live, Match, Side, Stage} from '../../../shared/types';
 import type {Key} from '../i18n/en';
 import {I18n} from '../i18n/i18n';
@@ -58,6 +58,8 @@ const wins = (games: Game[], side: Side) =>
       align-items: center;
       min-width: 0;
       padding: min(2cqw, 3cqh) 1.5cqw;
+      background: var(--team);
+      color: var(--team-ink);
       transition: background-color 0.4s;
     }
     /* The net. */
@@ -68,13 +70,21 @@ const wins = (games: Game[], side: Side) =>
       touch-action: manipulation;
     }
     button.half:not(:disabled):active {
-      background: var(--color-court-deep);
+      filter: brightness(0.85);
     }
     button.half:focus-visible {
-      outline: 4px solid var(--color-ball);
+      outline: 4px solid var(--team-mark);
       outline-offset: -8px;
     }
-    .won {
+    /* The winner's half turns yellow, or only the name if the sides have colours to keep. */
+    .won.plain {
+      --team: var(--color-ball);
+      --team-ink: var(--color-ink);
+      --team-mark: var(--color-ink);
+    }
+    .won:not(.plain) .name {
+      padding-inline: 0.4em;
+      border: 0.06em solid var(--color-ink);
       background: var(--color-ball);
       color: var(--color-ink);
     }
@@ -97,7 +107,7 @@ const wins = (games: Game[], side: Side) =>
       width: 0.55em;
       height: 0.55em;
       border-radius: 50%;
-      background: var(--color-ball);
+      background: var(--team-mark);
     }
     .points {
       font-size: min(calc(88cqw / var(--digits)), 58cqh);
@@ -107,7 +117,7 @@ const wins = (games: Game[], side: Side) =>
     }
     @keyframes land {
       from {
-        color: var(--color-ball);
+        color: var(--team-mark);
         transform: translateY(-7%) scale(1.06);
       }
     }
@@ -130,12 +140,8 @@ const wins = (games: Game[], side: Side) =>
       border-radius: 50%;
     }
     .pip.on {
-      border-color: var(--color-ball);
-      background: var(--color-ball);
-    }
-    .won .pip.on {
-      border-color: var(--color-ink);
-      background: var(--color-ink);
+      border-color: var(--team-mark);
+      background: var(--team-mark);
     }
   `,
   template: `
@@ -149,8 +155,9 @@ const wins = (games: Game[], side: Side) =>
           @if (tappable()) {
             <button
               type="button"
-              class="half"
+              class="half team-{{ colors()[side] }}"
               [class.won]="winner() === side"
+              [class.plain]="plain()"
               [disabled]="board().done"
               [attr.aria-label]="t('score.pointFor', {name: names()[side]})"
               (click)="point.emit(side)"
@@ -161,7 +168,12 @@ const wins = (games: Game[], side: Side) =>
               />
             </button>
           } @else {
-            <section class="half" [class.won]="winner() === side" [attr.aria-label]="names()[side]">
+            <section
+              class="half team-{{ colors()[side] }}"
+              [class.won]="winner() === side"
+              [class.plain]="plain()"
+              [attr.aria-label]="names()[side]"
+            >
               <ng-container
                 [ngTemplateOutlet]="half"
                 [ngTemplateOutletContext]="{$implicit: side}"
@@ -217,6 +229,12 @@ export class ScoreboardView {
 
   protected readonly board = computed(() => scoreboard(this.live(), this.match().bestOf));
   protected readonly order = computed(() => (this.swapped() ? SIDES.toReversed() : SIDES));
+
+  protected readonly colors = computed(() => teamColors(this.live()));
+  protected readonly plain = computed(() => {
+    const {left, right} = this.colors();
+    return left === right && left !== 'yellow';
+  });
 
   protected readonly names = computed(() => {
     const slot = (side: Side) => this.store.slot(this.match(), side, this.stage().matches).name;

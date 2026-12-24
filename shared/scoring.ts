@@ -1,4 +1,4 @@
-import type {Game, Live, Side, Sport} from './types.ts';
+import type {Game, Live, Match, Side, Sport, TeamColor, TeamColors} from './types.ts';
 
 export const SPORTS: Sport[] = ['badminton', 'table_tennis', 'tennis', 'basketball', 'other'];
 
@@ -9,6 +9,40 @@ export const STANDARD: Partial<Record<Sport, Pick<Live, 'to' | 'max'>>> = {
   other: {to: 21, max: null},
 };
 
+export const TEAM_COLORS: TeamColor[] = [
+  'light',
+  'dark',
+  'blue',
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'purple',
+];
+
+/** Basketball teams usually play light against dark. */
+const usualColors = (sport: Sport): TeamColors =>
+  sport === 'basketball' ? {left: 'light', right: 'dark'} : {left: 'blue', right: 'blue'};
+
+export const teamColors = (live: Live): TeamColors => live.colors ?? {left: 'blue', right: 'blue'};
+
+/** The colours both sides last had in this sport, or the usual ones if those are the same. */
+export function lastColors(matches: Match[], {left, right}: Match, sport: Sport): TeamColors {
+  const usual = usualColors(sport);
+  const last = (side: Side, participant: string | null) => {
+    const m = matches.findLast(
+      o =>
+        participant !== null &&
+        o.live?.sport === sport &&
+        o.live.colors &&
+        (o.left === participant || o.right === participant),
+    );
+    return m ? m.live!.colors![m.left === participant ? 'left' : 'right'] : usual[side];
+  };
+  const colors = {left: last('left', left), right: last('right', right)};
+  return colors.left === colors.right ? usual : colors;
+}
+
 /** An empty board with the usual rules of the sport. */
 export const newLive = (sport: Sport): Live => ({
   sport,
@@ -17,6 +51,7 @@ export const newLive = (sport: Sport): Live => ({
   noAd: false,
   superTiebreak: false,
   periods: 4,
+  colors: usualColors(sport),
   log: '',
 });
 

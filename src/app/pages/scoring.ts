@@ -11,12 +11,20 @@ import {
 import {FormsModule} from '@angular/forms';
 import {RouterLink} from '@angular/router';
 
-import {newLive, scoreboard, SPORTS, STANDARD} from '../../../shared/scoring';
-import type {Live, Match, Side, Sport, Tournament} from '../../../shared/types';
+import {
+  lastColors,
+  newLive,
+  scoreboard,
+  SPORTS,
+  STANDARD,
+  teamColors,
+} from '../../../shared/scoring';
+import type {Live, Match, Side, Sport, TeamColors, Tournament} from '../../../shared/types';
 import {Api, ApiError} from '../api';
 import {I18n} from '../i18n/i18n';
 import {ScorePad} from '../tournament/score-pad';
 import {TournamentStore} from '../tournament/store';
+import {TeamColorPicker} from '../tournament/team-colors';
 import {Dialogs} from '../ui/dialogs';
 import {Toaster} from '../ui/toasts';
 import {wakeLock} from '../ui/wake-lock';
@@ -27,7 +35,7 @@ const SIDES: Side[] = ['left', 'right'];
 /** A scoreboard to tap at the side of the court. Every tap is saved, and can be taken back. */
 @Component({
   selector: 'tn-scoring',
-  imports: [FormsModule, RouterLink, ScorePad],
+  imports: [FormsModule, RouterLink, ScorePad, TeamColorPicker],
   providers: [TournamentStore],
   template: `
     @if (problem(); as text) {
@@ -144,6 +152,14 @@ const SIDES: Side[] = ['left', 'right'];
               </select>
             </label>
           }
+          <div role="group" [attr.aria-label]="t('score.colors')">
+            <p class="mb-2 font-medium" aria-hidden="true">{{ t('score.colors') }}</p>
+            <tn-team-colors
+              [colors]="colors()"
+              [names]="names()"
+              (picked)="set({colors: $event})"
+            />
+          </div>
           <p class="text-soft text-sm">
             {{ t(setup().sport === 'tennis' ? 'score.sets' : 'score.games', {n: m.bestOf}) }}
           </p>
@@ -156,7 +172,13 @@ const SIDES: Side[] = ['left', 'right'];
         <h1 class="sr-only">
           {{ t('match.versus', {left: names().left, right: names().right}) }}
         </h1>
-        <tn-score-pad [match]="m" [stage]="stage()!" [live]="live()" (log)="change($event)">
+        <tn-score-pad
+          [match]="m"
+          [stage]="stage()!"
+          [live]="live()"
+          (log)="change($event)"
+          (recolor)="recolor($event)"
+        >
           <span class="flex-1"></span>
           <span role="status" class="text-sm" [class]="failing() ? 'text-fault' : 'text-soft'">
             {{ t(failing() ? 'score.unsaved' : 'score.saved') }}
@@ -226,6 +248,7 @@ export class Scoring {
   /** The choices made before the first point. */
   protected readonly setup = signal(newLive('badminton'));
   protected readonly byPoints = computed(() => !!STANDARD[this.setup().sport]);
+  protected readonly colors = computed(() => teamColors(this.setup()));
   protected readonly started = signal(false);
   /** What is on the board. It runs ahead of what the server has. */
   protected readonly live = signal(newLive('badminton'));
@@ -265,11 +288,14 @@ export class Scoring {
     }
     // Most matches of a tournament are played by the same rules.
     const known = m.live ?? this.store.matches().findLast((o: Match) => o.live)?.live;
-    if (known) this.setup.set({...known, first: 'left', log: ''});
+    const rules = known ?? this.setup();
+    const colors = m.live?.colors ?? lastColors(this.store.matches(), m, rules.sport);
+    this.setup.set({...rules, colors, first: 'left', log: ''});
   }
 
   protected pick(sport: Sport) {
-    this.setup.set({...newLive(sport), first: this.setup().first});
+    const colors = lastColors(this.store.matches(), this.match()!, sport);
+    this.setup.set({...newLive(sport), colors, first: this.setup().first});
   }
 
   protected set(change: Partial<Live>) {
@@ -300,6 +326,11 @@ export class Scoring {
 
   protected change(log: string) {
     this.live.update(l => ({...l, log}));
+    void this.#send();
+  }
+
+  protected recolor(colors: TeamColors) {
+    this.live.update(l => ({...l, colors}));
     void this.#send();
   }
 

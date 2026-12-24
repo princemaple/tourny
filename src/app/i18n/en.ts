@@ -429,6 +429,17 @@ const ui = {
     'Badminton, table tennis and tennis keep track of who serves, when to change ends, deuce and tiebreaks. Basketball adds 1, 2 or 3 points and counts fouls by period, with overtime when the score is tied.',
   'guide.scoring3':
     'For games played to a number of points, you set [[score.to]] and [[score.max]]. To play simply to 21, enter 21 for both. For volleyball, pickleball, squash and the like, choose [[sport.other]].',
+  'score.colors': 'Team colours',
+  'color.blue': 'Blue',
+  'color.light': 'Light',
+  'color.dark': 'Dark',
+  'color.red': 'Red',
+  'color.orange': 'Orange',
+  'color.yellow': 'Yellow',
+  'color.green': 'Green',
+  'color.purple': 'Purple',
+  'guide.scoringColors':
+    'Under [[score.colors]], give each side its own colour, such as light and dark in basketball. The big screen shows them too, and you can change them during the match.',
   'score.foul': 'Foul',
   'screen.open': 'Big screen',
   'screen.full': 'Full screen',

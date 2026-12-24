@@ -78,6 +78,59 @@
   .note {
     @apply bg-court-wash text-court-deep max-w-prose rounded-sm px-4 py-3;
   }
+  /* A team's colour, the text on it, and marks such as who serves. */
+  .team-blue {
+    --team: var(--color-court);
+    --team-ink: white;
+    --team-mark: var(--color-ball);
+  }
+  .team-light {
+    --team: #e9eef3;
+    --team-ink: var(--color-ink);
+    --team-mark: var(--color-ink);
+  }
+  .team-dark {
+    --team: #16202b;
+    --team-ink: white;
+    --team-mark: var(--color-ball);
+  }
+  .team-red {
+    --team: #a8231c;
+    --team-ink: white;
+    --team-mark: var(--color-ball);
+  }
+  .team-orange {
+    --team: #f08a24;
+    --team-ink: var(--color-ink);
+    --team-mark: var(--color-ink);
+  }
+  .team-yellow {
+    --team: var(--color-ball);
+    --team-ink: var(--color-ink);
+    --team-mark: var(--color-ink);
+  }
+  .team-green {
+    --team: #1d6b38;
+    --team-ink: white;
+    --team-mark: var(--color-ball);
+  }
+  .team-purple {
+    --team: #5a3796;
+    --team-ink: white;
+    --team-mark: var(--color-ball);
+  }
+  .btn-team {
+    @apply border-soft hover:border-ink;
+    background: var(--team);
+    color: var(--team-ink);
+  }
+  .swatch {
+    @apply border-soft checked:outline-ink size-8 cursor-pointer appearance-none rounded-full border checked:outline-3 checked:outline-offset-2;
+    background: var(--team);
+  }
+  .swatch:focus-visible {
+    @apply outline-court outline-3 outline-offset-4;
+  }
   /* Rolls along the bottom of whatever is loading. */
   .rolling-ball {
     @apply bg-ball absolute left-0 size-1.5 rounded-full;

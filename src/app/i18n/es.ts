@@ -478,6 +478,17 @@ export const es: Messages = {
     'Bádminton, tenis de mesa y tenis controlan quién saca, los cambios de lado, los iguales y los desempates. Baloncesto suma 1, 2 o 3 puntos y cuenta las faltas por periodo, con prórroga si hay empate.',
   'guide.scoring3':
     'En los juegos a un número de puntos, tú fijas [[score.to]] y [[score.max]]. Para jugar simplemente a 21, pon 21 en ambos. Para voleibol, pickleball, squash y similares, elige [[sport.other]].',
+  'score.colors': 'Colores de los equipos',
+  'color.blue': 'Azul',
+  'color.light': 'Claro',
+  'color.dark': 'Oscuro',
+  'color.red': 'Rojo',
+  'color.orange': 'Naranja',
+  'color.yellow': 'Amarillo',
+  'color.green': 'Verde',
+  'color.purple': 'Morado',
+  'guide.scoringColors':
+    'En [[score.colors]] puedes dar a cada lado su propio color, como claro y oscuro en baloncesto. También se ven en la pantalla grande y puedes cambiarlos durante el partido.',
   'score.foul': 'Falta',
   'screen.open': 'Pantalla grande',
   'screen.full': 'Pantalla completa',

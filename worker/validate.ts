@@ -1,4 +1,4 @@
-import {LOG, SPORTS} from '../shared/scoring.ts';
+import {LOG, SPORTS, TEAM_COLORS} from '../shared/scoring.ts';
 import type {
   Game,
   Live,
@@ -8,6 +8,7 @@ import type {
   ScheduleRule,
   Side,
   Sport,
+  TeamColors,
   StageInput,
   StageType,
   TournamentInput,
@@ -122,6 +123,14 @@ function game(v: unknown): Game {
   return {left: int(g['left'], 'Score', 0, 99_999), right: int(g['right'], 'Score', 0, 99_999)};
 }
 
+function teamColors(v: unknown): TeamColors {
+  const {left, right} = object(v, 'Team colours') as TeamColors;
+  if (![left, right].every(c => TEAM_COLORS.includes(c))) {
+    throw invalid('invalidValue', {label: 'Team colours'});
+  }
+  return {left, right};
+}
+
 function live(v: unknown): Live {
   const l = object(v, 'Scoring');
   const sport = l['sport'] as Sport;
@@ -136,6 +145,7 @@ function live(v: unknown): Live {
   if (max !== null && max < to) throw invalid('maxBelowTarget');
   const periods = int(l['periods'], 'Periods', 2, 4);
   if (periods % 2) throw wrong('Periods');
+  const colors = l['colors'] === undefined ? undefined : teamColors(l['colors']);
   return {
     sport,
     first,
@@ -144,6 +154,7 @@ function live(v: unknown): Live {
     noAd: l['noAd'] === true,
     superTiebreak: l['superTiebreak'] === true,
     periods,
+    ...(colors && {colors}),
     log,
   };
 }

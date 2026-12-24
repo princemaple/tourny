@@ -1,17 +1,18 @@
 import {Component, computed, inject, input, output, signal} from '@angular/core';
 
-import {scoreboard} from '../../../shared/scoring';
-import type {Live, Match, Side, Stage} from '../../../shared/types';
+import {scoreboard, teamColors} from '../../../shared/scoring';
+import type {Live, Match, Side, Stage, TeamColors} from '../../../shared/types';
 import {I18n} from '../i18n/i18n';
 import {ScoreboardView} from './scoreboard';
 import {TournamentStore} from './store';
+import {TeamColorPicker} from './team-colors';
 
 const SIDES: Side[] = ['left', 'right'];
 
 /** The scoreboard with everything needed to keep score. More buttons can be put inside. */
 @Component({
   selector: 'tn-score-pad',
-  imports: [ScoreboardView],
+  imports: [ScoreboardView, TeamColorPicker],
   host: {class: 'flex flex-col gap-3 select-none'},
   template: `
     @if (board(); as b) {
@@ -31,7 +32,9 @@ const SIDES: Side[] = ['left', 'right'];
               @for (n of [1, 2, 3]; track n) {
                 <button
                   type="button"
-                  class="btn btn-main font-sign min-h-16 touch-manipulation px-1 text-2xl font-semibold"
+                  class="btn btn-team team-{{
+                    colors()[side]
+                  }} font-sign min-h-16 touch-manipulation px-1 text-2xl font-semibold"
                   [disabled]="b.done"
                   [attr.aria-label]="t('score.addFor', {n, name: name(side)})"
                   (click)="tap(side === 'left' ? '' + n : '' + (n + 3))"
@@ -70,8 +73,25 @@ const SIDES: Side[] = ['left', 'right'];
         >
           {{ t(b.changeEnds && !ended() ? 'score.changeEnds' : 'score.swap') }}
         </button>
+        <button
+          type="button"
+          class="btn min-h-12"
+          [attr.aria-expanded]="choosing()"
+          (click)="choosing.set(!choosing())"
+        >
+          {{ t('score.colors') }}
+        </button>
         <ng-content />
       </div>
+      @if (choosing()) {
+        <tn-team-colors
+          class="border-line border-t pt-3"
+          [colors]="colors()"
+          [names]="names()"
+          [order]="order()"
+          (picked)="recolor.emit($event)"
+        />
+      }
     }
   `,
 })
@@ -85,11 +105,16 @@ export class ScorePad {
   readonly boardClass = input('-mx-4 h-[62dvh] sm:mx-0');
   /** All taps after each change, undoing included. */
   readonly log = output<string>();
+  readonly recolor = output<TeamColors>();
 
   protected readonly board = computed(() => scoreboard(this.live(), this.match().bestOf));
   protected readonly byRally = computed(() => this.live().sport !== 'basketball');
   protected readonly name = (side: Side) =>
     this.#store.slot(this.match(), side, this.stage().matches).name;
+
+  protected readonly names = computed(() => ({left: this.name('left'), right: this.name('right')}));
+  protected readonly colors = computed(() => teamColors(this.live()));
+  protected readonly choosing = signal(false);
 
   protected readonly swapped = signal(false);
   protected readonly order = computed(() => (this.swapped() ? SIDES.toReversed() : SIDES));

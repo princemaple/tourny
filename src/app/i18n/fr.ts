@@ -485,6 +485,17 @@ export const fr: Messages = {
     "Badminton, tennis de table et tennis suivent le service, les changements de côté, les égalités et les jeux décisifs. Le basket ajoute 1, 2 ou 3 points et compte les fautes par période, avec prolongation en cas d'égalité.",
   'guide.scoring3':
     'Pour les manches en un nombre de points, vous réglez [[score.to]] et [[score.max]]. Pour jouer simplement en 21, mettez 21 aux deux. Pour le volley, le pickleball, le squash et autres, choisissez [[sport.other]].',
+  'score.colors': 'Couleurs des équipes',
+  'color.blue': 'Bleu',
+  'color.light': 'Clair',
+  'color.dark': 'Foncé',
+  'color.red': 'Rouge',
+  'color.orange': 'Orange',
+  'color.yellow': 'Jaune',
+  'color.green': 'Vert',
+  'color.purple': 'Violet',
+  'guide.scoringColors':
+    'Sous [[score.colors]], donnez à chaque camp sa couleur, par exemple clair et foncé au basket. Le grand écran les affiche aussi, et vous pouvez les changer pendant le match.',
   'score.foul': 'Faute',
   'screen.open': 'Grand écran',
   'screen.full': 'Plein écran',

@@ -451,6 +451,17 @@ export const zh: Messages = {
     '羽毛球、乒乓球和网球会自动跟踪发球方、交换场地、平分和抢七。篮球可加 1、2 或 3 分，按节统计犯规，打平时自动进入加时。',
   'guide.scoring3':
     '按分数定胜负的项目，可自行设置[[score.to]]和[[score.max]]。若只需先到 21 分即胜，两项都填 21。排球、匹克球、壁球等项目请选择[[sport.other]]。',
+  'score.colors': '队伍颜色',
+  'color.blue': '蓝色',
+  'color.light': '浅色',
+  'color.dark': '深色',
+  'color.red': '红色',
+  'color.orange': '橙色',
+  'color.yellow': '黄色',
+  'color.green': '绿色',
+  'color.purple': '紫色',
+  'guide.scoringColors':
+    '在 [[score.colors]] 中为双方各选一种颜色，例如篮球的浅色队和深色队。大屏幕上也会显示，比赛中可以随时更改。',
   'score.foul': '犯规',
   'screen.open': '大屏幕',
   'screen.full': '全屏',
