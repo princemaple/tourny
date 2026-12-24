@@ -1,5 +1,6 @@
 import {LOG, SPORTS, TEAM_COLORS} from '../shared/scoring.ts';
 import type {
+  Clock,
   Game,
   Live,
   MatchInput,
@@ -131,6 +132,18 @@ function teamColors(v: unknown): TeamColors {
   return {left, right};
 }
 
+function clock(v: unknown): Clock {
+  const c = object(v, 'Timer');
+  const ms = (n: unknown) => int(n, 'Timer', 0, 6_000_000);
+  return {
+    length: int(c['length'], 'Timer', 1, 5999),
+    overtime: int(c['overtime'], 'Timer', 1, 5999),
+    left: ms(c['left']),
+    since: optional(c['since'], n => int(n, 'Timer', 0, Number.MAX_SAFE_INTEGER)),
+    before: optional(c['before'], ms),
+  };
+}
+
 function live(v: unknown): Live {
   const l = object(v, 'Scoring');
   const sport = l['sport'] as Sport;
@@ -155,6 +168,7 @@ function live(v: unknown): Live {
     superTiebreak: l['superTiebreak'] === true,
     periods,
     ...(colors && {colors}),
+    ...(l['clock'] !== undefined && {clock: clock(l['clock'])}),
     log,
   };
 }

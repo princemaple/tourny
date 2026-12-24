@@ -58,6 +58,8 @@ Vite in one project.
   `shared/scoring.ts`; the games it finishes are written to the ordinary result.
 - Live scores reach viewers and the big screen (`/tournaments/<id>/screen`) through one Durable Object
   per tournament, `worker/live.ts`. Without a connection, pages load again every 30 seconds.
+- A match timer is saved as what was left and when it was started, by the server's clock. Every screen
+  counts down by itself from there, after comparing its own clock with `/api/time`.
 - The app speaks nine languages (`src/app/i18n/`). It follows the browser and falls back to English.
   Each one is loaded only when used. To add a text, put it in `en.ts` (or `shared/errors.ts` for the
   API) and translate it in the other files; the build fails if one is missing.

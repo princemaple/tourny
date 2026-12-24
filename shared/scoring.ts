@@ -1,4 +1,4 @@
-import type {Game, Live, Match, Side, Sport, TeamColor, TeamColors} from './types.ts';
+import type {Clock, Game, Live, Match, Side, Sport, TeamColor, TeamColors} from './types.ts';
 
 export const SPORTS: Sport[] = ['badminton', 'table_tennis', 'tennis', 'basketball', 'other'];
 
@@ -58,7 +58,7 @@ export const newLive = (sport: Sport): Live => ({
 /**
  * One character per tap, so that undoing is removing the last one:
  * 1 2 3 are points for the left side and 4 5 6 the same for the right, f and g are fouls by the
- * left and right side, and . ends a period.
+ * left and right side, and . ends a period, or a game that ran out of time.
  */
 export const LOG = /^[1-6fg.]{0,5000}$/;
 
@@ -169,6 +169,9 @@ export function scoreboard(live: Live, bestOf: number): Scoreboard {
       else points[+tap <= 3 ? 'left' : 'right'] += ((+tap - 1) % 3) + 1;
     } else if (tap === '1' || tap === '4') {
       (sport === 'tennis' ? tennis : rally)(tap === '1' ? 'left' : 'right');
+    } else if (tap === '.' && sport !== 'tennis' && points.left !== points.right) {
+      finish(points);
+      changeEnds = !done;
     }
   }
 
@@ -202,6 +205,41 @@ export function scoreboard(live: Live, bestOf: number): Scoreboard {
     fouls,
     changeEnds,
   };
+}
+
+export const newClock = (length: number, overtime: number): Clock => ({
+  length,
+  overtime,
+  left: length * 1000,
+  since: null,
+  before: null,
+});
+
+export const timeLeft = ({left, since}: Clock, now: number) =>
+  since === null ? left : Math.min(left, Math.max(0, left - (now - since)));
+
+/** What a full timer has in the period being played. */
+export const fullTime = ({clock, sport, periods}: Live, {period}: Scoreboard) =>
+  1000 * (sport === 'basketball' && period > periods ? clock!.overtime : clock!.length);
+
+/** Whether the match has begun: a point was scored, or its timer was used. */
+export const underway = ({log, clock}: Live) =>
+  !!log || (!!clock && (clock.since !== null || clock.left !== clock.length * 1000));
+
+/** The match with other taps. The timer is set again for a new period, and put back by undoing. */
+export function withLog(live: Live, log: string, bestOf: number, now: number): Live {
+  const next = {...live, log};
+  const {clock} = live;
+  if (!clock) return next;
+  const was = scoreboard(live, bestOf);
+  const is = scoreboard(next, bestOf);
+  const step = is.games.length - was.games.length || is.period - was.period;
+  if (!step) return next;
+  const left = timeLeft(clock, now);
+  if (step < 0) next.clock = {...clock, left: clock.before ?? left, since: null, before: null};
+  else if (is.done) next.clock = {...clock, left, since: null, before: null};
+  else next.clock = {...clock, left: fullTime(live, is), since: null, before: left};
+  return next;
 }
 
 export const sameGames = (a: Game[], b: Game[]) =>

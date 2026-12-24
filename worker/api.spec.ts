@@ -356,6 +356,13 @@ describe('tournament', () => {
     expect(await c.ok('PUT', url, live(L(30), {colors}))).toEqual({});
     expect((await match()).live!.colors).toEqual(colors);
 
+    // So is the timer.
+    const clock = {length: 600, overtime: 300, left: 9500, since: 1_800_000_000_000, before: 0};
+    expect(await c.ok('PUT', url, live(L(30), {clock}))).toEqual({});
+    expect((await match()).live!.clock).toEqual(clock);
+    const {now} = (await new Client().ok('GET', '/time')) as any;
+    expect(Math.abs(now - Date.now())).toBeLessThan(5000);
+
     // Taking back the winning point asks first once the next match has started.
     const other = t.stages[0].matches[1];
     await c.ok('PUT', `${base}/matches/${other.id}`, {forfeit: 'right'});
@@ -376,6 +383,8 @@ describe('tournament', () => {
     await c.fails(400, 'PUT', url, live('', {max: 14}));
     await c.fails(400, 'PUT', url, live('', {colors: {left: 'light', right: 'plaid'}}));
     await c.fails(400, 'PUT', url, live('', {colors: {left: 'light'}}));
+    await c.fails(400, 'PUT', url, live('', {clock: {...clock, left: -1}}));
+    await c.fails(400, 'PUT', url, live('', {clock: {...clock, since: 'now'}}));
     await (await signedIn()).fails(404, 'PUT', url, live('1'));
     await new Client().fails(401, 'PUT', url, live('1'));
   });

@@ -496,6 +496,20 @@ export const fr: Messages = {
   'color.purple': 'Violet',
   'guide.scoringColors':
     'Sous [[score.colors]], donnez à chaque camp sa couleur, par exemple clair et foncé au basket. Le grand écran les affiche aussi, et vous pouvez les changer pendant le match.',
+  'score.timer': 'Compte à rebours',
+  'score.timerPaused': 'En pause',
+  'score.timerStart': 'Lancer le chrono',
+  'score.timerPause': 'Arrêter le chrono',
+  'score.timerAdjust': 'Régler le temps',
+  'score.timerReset': 'Réinitialiser le chrono',
+  'score.timerHint':
+    'Quand le temps est écoulé, terminez la manche : le camp qui mène la gagne. Pour jouer uniquement au temps, fixez un nombre de points très élevé.',
+  'score.minutesPeriod': 'Minutes par période',
+  'score.minutesGame': 'Minutes par manche',
+  'score.minutesOvertime': 'Minutes de prolongation',
+  'score.endGame': 'Finir la manche',
+  'guide.scoringTimer':
+    'Activez [[score.timer]] pour jouer au temps. Vous pouvez l’arrêter et corriger le temps, le grand écran l’affiche aussi, et votre appareil sonne à zéro. Choisissez ensuite vous-même [[score.endPeriod]] ou [[score.endGame]]. Le tennis n’a pas de compte à rebours.',
   'score.foul': 'Faute',
   'screen.open': 'Grand écran',
   'screen.full': 'Plein écran',

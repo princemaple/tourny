@@ -224,6 +224,7 @@ import {Rich} from '../i18n/rich';
         <p><tn-rich key="guide.scoring1" /></p>
         <p><tn-rich key="guide.scoring2" /></p>
         <p><tn-rich key="guide.scoring3" /></p>
+        <p><tn-rich key="guide.scoringTimer" /></p>
         <p><tn-rich key="guide.scoringColors" /></p>
         <p><tn-rich key="guide.scoring4" /></p>
         <p><tn-rich key="guide.scoring5" /></p>

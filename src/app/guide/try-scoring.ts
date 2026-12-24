@@ -1,13 +1,17 @@
 import {Component, computed, effect, inject, input, signal} from '@angular/core';
 
-import {newLive, SPORTS} from '../../../shared/scoring';
-import type {Sport, TeamColors} from '../../../shared/types';
+import {newClock, newLive, SPORTS} from '../../../shared/scoring';
+import type {Live, Sport} from '../../../shared/types';
 import {I18n} from '../i18n/i18n';
 import {ScorePad} from '../tournament/score-pad';
 import {TournamentStore} from '../tournament/store';
 import {NEAR_THE_END, SampleNames, scoringExample} from './examples';
 
-const start = (sport: Sport) => ({...newLive(sport), log: NEAR_THE_END[sport]});
+const start = (sport: Sport): Live => ({
+  ...newLive(sport),
+  log: NEAR_THE_END[sport],
+  ...(sport === 'basketball' && {clock: {...newClock(600, 300), left: 45_000}}),
+});
 
 /** The real scoreboard on a made-up match. Nothing leaves the page. */
 @Component({
@@ -35,8 +39,7 @@ const start = (sport: Sport) => ({...newLive(sport), log: NEAR_THE_END[sport]});
         [match]="stage.matches[0]"
         [stage]="stage"
         [live]="live()"
-        (log)="log($event)"
-        (recolor)="recolor($event)"
+        (edit)="edit($event)"
       >
         <span class="flex-1"></span>
         <button type="button" class="btn min-h-12" (click)="pick(live().sport)">
@@ -64,11 +67,7 @@ export class TryScoring {
     this.live.set(start(sport));
   }
 
-  protected recolor(colors: TeamColors) {
-    this.live.update(l => ({...l, colors}));
-  }
-
-  protected log(log: string) {
-    this.live.update(l => ({...l, log}));
+  protected edit(change: Partial<Live>) {
+    this.live.update(l => ({...l, ...change}));
   }
 }

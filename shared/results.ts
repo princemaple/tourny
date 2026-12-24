@@ -1,4 +1,5 @@
 import type {Problem} from './errors.ts';
+import {underway} from './scoring.ts';
 import type {Feed, Match, Place, Side, StageType} from './types.ts';
 
 export type Outcome = {
@@ -42,7 +43,7 @@ export const other = (side: Side): Side => (side === 'left' ? 'right' : 'left');
 
 /** Points scored in an unfinished game count: they would be lost just the same. */
 export const hasResult = (m: Pick<Match, 'games' | 'forfeit'> & Partial<Pick<Match, 'live'>>) =>
-  m.games.length > 0 || m.forfeit !== null || !!m.live?.log;
+  m.games.length > 0 || m.forfeit !== null || (!!m.live && underway(m.live));
 
 /** Explains why a score can't be saved, or returns null when it is fine. */
 export function scoreError(m: Scored, type: StageType): Problem | null {

@@ -481,6 +481,20 @@ export const ko: Messages = {
   'color.purple': '보라색',
   'guide.scoringColors':
     '[[score.colors]]에서 농구의 밝은색 팀과 어두운색 팀처럼 양쪽의 색을 정할 수 있습니다. 대형 화면에도 표시되며 경기 중에도 바꿀 수 있습니다.',
+  'score.timer': '카운트다운 타이머',
+  'score.timerPaused': '일시정지됨',
+  'score.timerStart': '타이머 시작',
+  'score.timerPause': '타이머 일시정지',
+  'score.timerAdjust': '시간 조정',
+  'score.timerReset': '타이머 초기화',
+  'score.timerHint':
+    '시간이 다 되면 게임을 종료하세요. 앞선 쪽이 이깁니다. 시간으로만 경기하려면 승리 점수를 아주 높게 설정하세요.',
+  'score.minutesPeriod': '피리어드당 시간(분)',
+  'score.minutesGame': '게임당 시간(분)',
+  'score.minutesOvertime': '연장전 시간(분)',
+  'score.endGame': '게임 종료',
+  'guide.scoringTimer':
+    '[[score.timer]]를 켜면 시간제로 경기할 수 있습니다. 일시정지하거나 시간을 고칠 수 있고, 대형 화면에도 표시되며, 0이 되면 사용 중인 기기에서 버저가 울립니다. 그런 다음 [[score.endPeriod]] 또는 [[score.endGame]]을 직접 선택하세요. 테니스에는 타이머가 없습니다.',
   'score.foul': '파울',
   'screen.open': '대형 화면',
   'screen.full': '전체 화면',
