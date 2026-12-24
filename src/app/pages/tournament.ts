@@ -31,8 +31,11 @@ const REFRESH_MS = 30_000;
             <h1>{{ item.name }}</h1>
             <p class="text-soft mt-1 text-lg">{{ dates() }}</p>
           </div>
-          @if (item.isOwner) {
-            <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <a class="btn" target="_blank" [routerLink]="['/tournaments', item.id, 'screen']">{{
+              t('screen.open')
+            }}</a>
+            @if (item.isOwner) {
               @if (item.isPublic) {
                 <button type="button" class="btn" (click)="copyLink()">
                   {{ t('tour.copyLink') }}
@@ -44,8 +47,8 @@ const REFRESH_MS = 30_000;
               <a class="btn" [routerLink]="['/tournaments', item.id, 'edit']">{{
                 t('tour.edit')
               }}</a>
-            </div>
-          }
+            }
+          </div>
         </div>
         @if (winner(); as name) {
           <p class="bg-ball font-sign self-start px-4 py-2 text-2xl font-semibold">
@@ -144,10 +147,19 @@ export class TournamentPage {
     effect(() => void this.store.load(this.id()));
     effect(() => title.setTitle(this.store.tournament()?.name ?? 'Tourny'));
 
-    // Spectators see new results without reloading.
+    // Spectators see new results as they come in. The timer is for when that isn't possible.
+    let followed = false;
+    effect(() => {
+      const t = this.store.tournament();
+      if (!t || t.isOwner || followed) return;
+      followed = true;
+      this.store.follow(t.id);
+    });
+
     const timer = setInterval(() => {
       const t = this.store.tournament();
-      if (t && !t.isOwner && !document.hidden) void this.store.load(t.id);
+      if (t && !t.isOwner && !document.hidden && !this.store.following())
+        void this.store.load(t.id);
     }, REFRESH_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }

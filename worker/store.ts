@@ -1,6 +1,8 @@
+import {sameGames, scoreboard} from '../shared/scoring.ts';
 import {settle} from '../shared/standings.ts';
 import type {
   Group,
+  Live,
   Match,
   Stage,
   StageInput,
@@ -93,6 +95,8 @@ const toMatch = (m: Row): Match => ({
   bestOf: m['best_of'],
   games: JSON.parse(m['games']),
   forfeit: m['forfeit'],
+  live: m['live'] && JSON.parse(m['live']),
+
   startAt: m['start_at'],
   endAt: m['end_at'],
   venueId: m['venue_id'],
@@ -266,8 +270,44 @@ export const updateMatches = (db: D1Database, stageId: string, matches: Match[])
     .prepare(
       `UPDATE match SET left_id = j.value ->> 'left', right_id = j.value ->> 'right',
          best_of = j.value ->> 'bestOf', games = j.value -> 'games',
-         forfeit = j.value ->> 'forfeit', start_at = j.value ->> 'startAt',
+         forfeit = j.value ->> 'forfeit', live = j.value ->> 'live', start_at = j.value ->> 'startAt',
          end_at = j.value ->> 'endAt', venue_id = j.value ->> 'venueId'
        FROM json_each(?2) j WHERE match.id = j.value ->> 'id' AND match.stage_id = ?1`,
     )
     .bind(stageId, JSON.stringify(matches));
+
+/**
+ * Saves the taps of a match when no game was finished or reopened by them, which is nearly always.
+ * That spares reading and settling the whole tournament for every point. False when it doesn't
+ * apply.
+ */
+export async function saveTaps(
+  db: D1Database,
+  tournamentId: string,
+  matchId: string,
+  userId: string,
+  live: Live,
+): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT m.best_of, m.games FROM match m
+       JOIN stage s ON s.id = m.stage_id JOIN tournament t ON t.id = s.tournament_id
+       WHERE m.id = ? AND t.id = ? AND t.user_id = ? AND m.forfeit IS NULL
+         AND m.left_id IS NOT NULL AND m.right_id IS NOT NULL`,
+    )
+    .bind(matchId, tournamentId, userId)
+    .first<{best_of: number; games: string}>();
+  if (!row || !sameGames(scoreboard(live, row.best_of).games, JSON.parse(row.games))) return false;
+  await db
+    .prepare('UPDATE match SET live = ? WHERE id = ?')
+    .bind(JSON.stringify(live), matchId)
+    .run();
+  return true;
+}
+
+/** Whether this user, or a guest, may look at the tournament. */
+export const maySee = async (db: D1Database, id: string, userId: string | null) =>
+  !!(await db
+    .prepare('SELECT 1 FROM tournament WHERE id = ? AND (is_public = 1 OR user_id = ?)')
+    .bind(id, userId)
+    .first());

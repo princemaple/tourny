@@ -1,6 +1,7 @@
 import {DIALOG_DATA, DialogRef} from '@angular/cdk/dialog';
 import {Component, computed, inject, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
+import {RouterLink} from '@angular/router';
 
 import {outcome, scoreError} from '../../../shared/results';
 import type {Game, Match, MatchInput, Side, Stage} from '../../../shared/types';
@@ -14,7 +15,7 @@ type GameRow = {left: number | null; right: number | null};
 
 @Component({
   selector: 'tn-match-dialog',
-  imports: [FormsModule, Icon],
+  imports: [FormsModule, Icon, RouterLink],
   template: `
     <form #f="ngForm" class="flex flex-col gap-6 p-6" (ngSubmit)="save()">
       <div>
@@ -26,7 +27,21 @@ type GameRow = {left: number | null; right: number | null};
 
       @if (playable) {
         <section class="flex flex-col gap-3">
-          <h3>{{ t('match.result') }}</h3>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3>{{ t('match.result') }}</h3>
+            <a
+              class="btn"
+              [routerLink]="[
+                '/tournaments',
+                data.store.tournament()!.id,
+                'matches',
+                data.match.id,
+                'score',
+              ]"
+              (click)="ref.close()"
+              >{{ t(data.match.live ? 'score.continue' : 'score.open') }}</a
+            >
+          </div>
           @if (!forfeit()) {
             @if (games().length) {
               <div class="grid grid-cols-[4rem_1fr_1fr_2.25rem] items-center gap-2">

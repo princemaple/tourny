@@ -7,7 +7,8 @@ export type Outcome = {
   score: {left: number; right: number};
 };
 
-type Scored = Pick<Match, 'left' | 'right' | 'games' | 'forfeit' | 'bestOf'>;
+type Scored = Pick<Match, 'left' | 'right' | 'games' | 'forfeit' | 'bestOf'> &
+  Partial<Pick<Match, 'live'>>;
 
 /** Works out where a match stands from its recorded games. A drawn match is done with no winner. */
 export function outcome(m: Scored, type: StageType): Outcome {
@@ -34,13 +35,14 @@ export function outcome(m: Scored, type: StageType): Outcome {
   if (allPlayed && type === 'round_robin') {
     return {state: 'done', winner: null, score};
   }
-  return {state: m.games.length ? 'live' : 'ready', winner: null, score};
+  return {state: hasResult(m) ? 'live' : 'ready', winner: null, score};
 }
 
 export const other = (side: Side): Side => (side === 'left' ? 'right' : 'left');
 
-export const hasResult = (m: Pick<Match, 'games' | 'forfeit'>) =>
-  m.games.length > 0 || m.forfeit !== null;
+/** Points scored in an unfinished game count: they would be lost just the same. */
+export const hasResult = (m: Pick<Match, 'games' | 'forfeit'> & Partial<Pick<Match, 'live'>>) =>
+  m.games.length > 0 || m.forfeit !== null || !!m.live?.log;
 
 /** Explains why a score can't be saved, or returns null when it is fine. */
 export function scoreError(m: Scored, type: StageType): Problem | null {
@@ -90,7 +92,7 @@ export function advance(
 
     const moved = left !== m.left || right !== m.right;
     if (moved && hasResult(m)) dropped.push(m);
-    byId.set(m.id, moved ? {...m, left, right, games: [], forfeit: null} : m);
+    byId.set(m.id, moved ? {...m, left, right, games: [], forfeit: null, live: null} : m);
   }
 
   return {matches: matches.map(m => byId.get(m.id)!), dropped};

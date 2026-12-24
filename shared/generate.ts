@@ -29,6 +29,8 @@ const newMatch = (groupId: string, bestOf: number): Match => ({
   bestOf,
   games: [],
   forfeit: null,
+  live: null,
+
   startAt: null,
   endAt: null,
   venueId: null,
