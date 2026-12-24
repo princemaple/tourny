@@ -3,9 +3,10 @@ import {Component, computed, inject, input, output} from '@angular/core';
 
 import {scoreboard, teamColors} from '../../../shared/scoring';
 import type {Game, Live, Match, Side, Stage} from '../../../shared/types';
+import {clockText} from '../format';
 import type {Key} from '../i18n/en';
 import {I18n} from '../i18n/i18n';
-import {clockText, countdown} from './countdown';
+import {countdown} from './countdown';
 import {TournamentStore} from './store';
 
 const SIDES: Side[] = ['left', 'right'];
@@ -188,19 +189,19 @@ const wins = (games: Game[], side: Side) =>
   `,
   template: `
     <div class="court" [style.--digits]="digits()">
-      <div class="strip pb-1" [class.timed]="seconds() !== null">
+      <div class="strip pb-1" [class.timed]="left() !== null">
         <span>{{ where() }}</span>
-        @if (seconds(); as s) {
+        @if (left(); as ms) {
           <span
             class="clock"
             role="timer"
             [class.paused]="!live().clock?.since"
-            [class.closing]="s <= 10"
+            [class.closing]="ms <= 10_000"
             [title]="t(live().clock?.since ? 'score.timer' : 'score.timerPaused')"
-            >{{ clockText(s) }}</span
+            >{{ clockText(ms) }}</span
           >
-        } @else if (seconds() === 0) {
-          <span class="clock up" role="timer" [title]="t('score.timer')">0:00</span>
+        } @else if (left() === 0) {
+          <span class="clock up" role="timer" [title]="t('score.timer')">{{ clockText(0) }}</span>
         }
         <span role="status">{{ headline() }}</span>
       </div>
@@ -284,7 +285,7 @@ export class ScoreboardView {
   protected readonly board = computed(() => scoreboard(this.live(), this.match().bestOf));
   protected readonly order = computed(() => (this.swapped() ? SIDES.toReversed() : SIDES));
 
-  protected readonly seconds = countdown(this.live);
+  protected readonly left = countdown(this.live);
   protected readonly clockText = clockText;
 
   protected readonly colors = computed(() => teamColors(this.live()));

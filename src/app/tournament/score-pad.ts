@@ -11,10 +11,11 @@ import {
 
 import {fullTime, scoreboard, teamColors, timeLeft, withLog} from '../../../shared/scoring';
 import type {Clock, Live, Match, Side, Stage} from '../../../shared/types';
+import {minutesText} from '../format';
 import {I18n} from '../i18n/i18n';
 import {Buzzer} from '../ui/buzzer';
 import {ServerTime} from '../ui/server-time';
-import {clockText, countdown} from './countdown';
+import {countdown} from './countdown';
 import {ScoreboardView} from './scoreboard';
 import {TournamentStore} from './store';
 import {TeamColorPicker} from './team-colors';
@@ -44,10 +45,10 @@ const MOST_MS = 99 * 60_000 + 59_000;
             <button
               type="button"
               class="btn btn-main min-h-14 flex-1 touch-manipulation text-lg"
-              [disabled]="seconds() === 0"
+              [disabled]="left() === 0"
               (click)="toggle(c)"
             >
-              {{ t(c.since !== null && seconds() ? 'score.timerPause' : 'score.timerStart') }}
+              {{ t(c.since !== null && left() ? 'score.timerPause' : 'score.timerStart') }}
             </button>
             <button
               type="button"
@@ -70,7 +71,7 @@ const MOST_MS = 99 * 60_000 + 59_000;
                   class="btn min-h-12 touch-manipulation px-3 tabular-nums"
                   (click)="adjust(c, n)"
                 >
-                  {{ n < 0 ? '−' : '+' }}{{ clockText(n < 0 ? -n : n) }}
+                  {{ n < 0 ? '−' : '+' }}{{ minutesText(n < 0 ? -n : n) }}
                 </button>
               }
               <button type="button" class="btn min-h-12" (click)="reset(c)">
@@ -119,7 +120,7 @@ const MOST_MS = 99 * 60_000 + 59_000;
           <button
             type="button"
             class="btn min-h-12"
-            [class]="seconds() === 0 ? 'bg-ball' : 'btn-main'"
+            [class]="left() === 0 ? 'bg-ball' : 'btn-main'"
             (click)="tap('.')"
           >
             {{ t('score.endPeriod') }}
@@ -128,7 +129,7 @@ const MOST_MS = 99 * 60_000 + 59_000;
           <button
             type="button"
             class="btn min-h-12"
-            [class]="seconds() === 0 ? 'bg-ball' : ''"
+            [class]="left() === 0 ? 'bg-ball' : ''"
             [disabled]="b.points.left === b.points.right"
             (click)="tap('.')"
           >
@@ -185,8 +186,8 @@ export class ScorePad {
   protected readonly colors = computed(() => teamColors(this.live()));
   readonly #time = inject(ServerTime);
   readonly #buzzer = new Buzzer();
-  protected readonly seconds = countdown(this.live);
-  protected readonly clockText = clockText;
+  protected readonly left = countdown(this.live);
+  protected readonly minutesText = minutesText;
   protected readonly adjusting = signal(false);
 
   protected readonly choosing = signal(false);
@@ -200,7 +201,7 @@ export class ScorePad {
   constructor() {
     let ran = false;
     effect(() => {
-      const up = this.seconds() === 0;
+      const up = this.left() === 0;
       const running = this.live().clock?.since != null;
       if (up && ran && running) this.#buzzer.sound();
       ran = running && !up;
@@ -232,7 +233,7 @@ export class ScorePad {
     const wanted = timeLeft(clock, now) + seconds * 1000;
     const left = Math.min(MOST_MS, Math.max(0, wanted));
     // At zero it has stopped. More time does not set it off again.
-    const since = clock.since !== null && this.seconds() ? now : null;
+    const since = clock.since !== null && this.left() ? now : null;
     this.edit.emit({clock: {...clock, left, since}});
   }
 
