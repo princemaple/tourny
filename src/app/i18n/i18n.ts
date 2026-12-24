@@ -31,6 +31,21 @@ const LOADERS: Record<Lang, () => Promise<Messages>> = {
   ko: () => import('./ko').then(m => m.ko),
 };
 
+/**
+ * Browsers can remember a failed import until the page is reloaded, without asking the server again.
+ * Their error names the file, so ask for it once more under an address they have not seen.
+ */
+async function fetchMessages(lang: Lang): Promise<Messages> {
+  try {
+    return await LOADERS[lang]();
+  } catch (e) {
+    const url = /https?:\/\/\S+\.js/.exec(String(e))?.[0];
+    if (!url) throw e;
+    const module: Record<string, Messages> = await import(`${url}?retry=${Date.now()}`);
+    return Object.values(module)[0];
+  }
+}
+
 const STORED = 'tourny.lang';
 const isLang = (v: string | null | undefined): v is Lang => !!v && Object.hasOwn(LANGUAGES, v);
 
@@ -42,6 +57,11 @@ export const pickLanguage = (preferred: readonly string[]): Lang =>
 export class I18n {
   readonly #current = signal<{lang: Lang; messages: Messages}>({lang: 'en', messages: en});
   readonly lang = computed(() => this.#current().lang);
+
+  readonly #loaded = new Map<Lang, Messages>();
+
+  /** The language someone picked while its messages are still on their way. */
+  readonly loading = signal<Lang | null>(null);
 
   // Times are wall-clock times at the venue, so they are formatted as UTC to stay untouched.
   readonly #days = computed(
@@ -64,11 +84,28 @@ export class I18n {
     } catch {
       // Storage can be blocked. The browser's language still works.
     }
-    await this.#load(isLang(stored) ? stored : pickLanguage(navigator.languages));
+    const lang = isLang(stored) ? stored : pickLanguage(navigator.languages);
+    const messages = await this.#load(lang);
+    if (messages) this.#use(lang, messages);
+  }
+
+  /** Fetches every language, so that the one picked next is there already. */
+  prepare() {
+    // One that fails here is tried again when it is picked.
+    for (const lang of Object.keys(LANGUAGES) as Lang[]) void this.#load(lang);
   }
 
   async choose(lang: Lang) {
-    if (!(await this.#load(lang))) return;
+    let messages = this.#loaded.get(lang) ?? null;
+    this.loading.set(messages ? null : lang);
+    if (!messages) {
+      messages = await this.#load(lang);
+      // Another language was picked in the meantime.
+      if (this.loading() !== lang) return;
+      this.loading.set(null);
+      if (!messages) return;
+    }
+    this.#use(lang, messages);
     try {
       localStorage.setItem(STORED, lang);
     } catch {
@@ -76,16 +113,21 @@ export class I18n {
     }
   }
 
-  async #load(lang: Lang): Promise<boolean> {
+  async #load(lang: Lang): Promise<Messages | null> {
     try {
-      this.#current.set({lang, messages: await LOADERS[lang]()});
-      document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
-      return true;
+      const messages = await fetchMessages(lang);
+      this.#loaded.set(lang, messages);
+      return messages;
     } catch (e) {
       // Stay in the language we have.
       console.error(e);
-      return false;
+      return null;
     }
+  }
+
+  #use(lang: Lang, messages: Messages) {
+    this.#current.set({lang, messages});
+    document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
   }
 
   /** The browser's own variant of the language, such as en-AU, for its way of writing dates. */

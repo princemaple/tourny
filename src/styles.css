@@ -78,6 +78,17 @@
   .note {
     @apply bg-court-wash text-court-deep max-w-prose rounded-sm px-4 py-3;
   }
+  /* Rolls along the bottom of whatever is loading. */
+  .rolling-ball {
+    @apply bg-ball absolute left-0 size-1.5 rounded-full;
+    animation: roll 500ms ease-in-out infinite alternate;
+  }
+}
+
+@keyframes roll {
+  to {
+    left: calc(100% - 0.375rem);
+  }
 }
 
 .cdk-overlay-backdrop.dialog-backdrop {
