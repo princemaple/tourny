@@ -53,17 +53,6 @@ const wins = (games: Game[], side: Side) =>
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
     }
-    /* The timer takes some of the height. */
-    .timed + .halves {
-      --tallest: 50cqh;
-    }
-    /* The other text can't get much smaller on a board this short. */
-    @container (max-height: 15rem) {
-      .halves,
-      .timed + .halves {
-        --tallest: 38cqh;
-      }
-    }
     .timed > :last-child {
       text-align: right;
     }
@@ -91,7 +80,7 @@ const wins = (games: Game[], side: Side) =>
     }
     .halves {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template: minmax(0, 1fr) / 1fr 1fr;
       border: min(0.7cqw, 1cqh) solid white;
     }
     .half {
@@ -152,8 +141,16 @@ const wins = (games: Game[], side: Side) =>
       border-radius: 50%;
       background: var(--team-mark);
     }
+    /* What the name and the line below leave free. The points fill it. */
+    .middle {
+      container-type: size;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+    }
     .points {
-      font-size: min(calc(88cqw / var(--digits)), var(--tallest, 58cqh));
+      font-size: min(calc(190cqw / var(--digits)), 108cqh);
       font-variant-numeric: tabular-nums;
       line-height: 0.85;
       animation: land 0.28s ease-out;
@@ -250,10 +247,12 @@ const wins = (games: Game[], side: Side) =>
         }
         <span>{{ name(side) }}</span>
       </span>
-      <!-- Tracked by its value, so that a new number lands with a little bounce. -->
-      @for (value of [shown(side)]; track value) {
-        <span class="points">{{ value }}</span>
-      }
+      <span class="middle">
+        <!-- Tracked by its value, so that a new number lands with a little bounce. -->
+        @for (value of [shown(side)]; track value) {
+          <span class="points">{{ value }}</span>
+        }
+      </span>
       <span class="below">
         @if (board().set; as set) {
           <span class="set tabular-nums">{{ gamesInSet(set, side) }}</span>
