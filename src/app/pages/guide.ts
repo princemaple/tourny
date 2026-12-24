@@ -240,7 +240,12 @@ import {Rich} from '../i18n/rich';
         </ul>
         <p><tn-rich key="guide.safe" /></p>
       </section>
-      <p><a class="btn btn-main" routerLink="/tournaments/new">{{ t('newTournament') }}</a></p>
+      <!-- Floats in the corner until the end of the guide is reached. -->
+      <a
+        class="btn btn-main sticky bottom-4 z-10 min-h-12 self-end shadow-lg"
+        routerLink="/tournaments/new"
+        >{{ t('newTournament') }}</a
+      >
     </div>
   `,
 })
