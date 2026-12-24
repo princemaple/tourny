@@ -479,6 +479,20 @@ export const ja: Messages = {
   'color.purple': '紫',
   'guide.scoringColors':
     '[[score.colors]]で、バスケットボールの淡色と濃色のように、それぞれのサイドの色を選べます。大画面にも表示され、試合中でも変更できます。',
+  'score.timer': 'カウントダウンタイマー',
+  'score.timerPaused': '一時停止中',
+  'score.timerStart': 'タイマーを開始',
+  'score.timerPause': 'タイマーを一時停止',
+  'score.timerAdjust': '時間を調整',
+  'score.timerReset': 'タイマーをリセット',
+  'score.timerHint':
+    '時間になったらゲームを終了すると、リードしている側の勝ちになります。時間だけで勝負する場合は、勝利に必要な点数をとても大きくしてください。',
+  'score.minutesPeriod': '1ピリオドの分数',
+  'score.minutesGame': '1ゲームの分数',
+  'score.minutesOvertime': '延長の分数',
+  'score.endGame': 'ゲームを終了',
+  'guide.scoringTimer':
+    '[[score.timer]]をオンにすると、時間制で試合ができます。一時停止や時間の修正ができ、大画面にも表示され、ゼロになると手元の端末でブザーが鳴ります。その後、[[score.endPeriod]]または[[score.endGame]]を自分で選んでください。テニスにはタイマーがありません。',
   'score.foul': 'ファウル',
   'screen.open': '大画面',
   'screen.full': '全画面表示',

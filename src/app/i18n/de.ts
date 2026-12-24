@@ -496,6 +496,20 @@ export const de: Messages = {
   'color.purple': 'Lila',
   'guide.scoringColors':
     'Unter [[score.colors]] gibst du jeder Seite eine eigene Farbe, zum Beispiel Hell und Dunkel beim Basketball. Auch der Großbildschirm zeigt sie, und du kannst sie während des Spiels ändern.',
+  'score.timer': 'Countdown',
+  'score.timerPaused': 'Pausiert',
+  'score.timerStart': 'Zeit starten',
+  'score.timerPause': 'Zeit anhalten',
+  'score.timerAdjust': 'Zeit anpassen',
+  'score.timerReset': 'Zeit zurücksetzen',
+  'score.timerHint':
+    'Wenn die Zeit um ist, beende den Satz: Wer vorn liegt, gewinnt ihn. Um nur nach Zeit zu spielen, setze die Gewinnpunkte sehr hoch an.',
+  'score.minutesPeriod': 'Minuten pro Abschnitt',
+  'score.minutesGame': 'Minuten pro Satz',
+  'score.minutesOvertime': 'Minuten Verlängerung',
+  'score.endGame': 'Satz beenden',
+  'guide.scoringTimer':
+    'Schalte [[score.timer]] ein, um nach Zeit zu spielen. Du kannst die Zeit anhalten und korrigieren, der Großbildschirm zeigt sie auch, und bei null ertönt auf deinem Gerät ein Signal. Wähle dann selbst [[score.endPeriod]] oder [[score.endGame]]. Bei Tennis gibt es keinen Countdown.',
   'score.foul': 'Foul',
   'screen.open': 'Großbildschirm',
   'screen.full': 'Vollbild',

@@ -18,6 +18,20 @@ export type TeamColor =
   | 'purple';
 export type TeamColors = Record<Side, TeamColor>;
 
+/** A timer that counts down each period or game. Times are in milliseconds unless noted. */
+export type Clock = {
+  /** Seconds in a period, or in a game of sports without periods. */
+  length: number;
+  /** Seconds in a period of overtime. */
+  overtime: number;
+  /** What was left when it was last started, paused or set. */
+  left: number;
+  /** When it was started, by the server's clock, or null while paused. */
+  since: number | null;
+  /** What was left when the last period ended, for when that is undone. */
+  before: number | null;
+};
+
 /** A match scored point by point: the rules it is played by, and every tap so far. */
 export type Live = {
   sport: Sport;
@@ -35,6 +49,7 @@ export type Live = {
   periods: number;
   /** Matches scored before there were colours have none. See `teamColors` in scoring.ts. */
   colors?: TeamColors;
+  clock?: Clock;
   /** See `LOG` in scoring.ts. */
   log: string;
 };

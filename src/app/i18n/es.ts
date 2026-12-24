@@ -489,6 +489,20 @@ export const es: Messages = {
   'color.purple': 'Morado',
   'guide.scoringColors':
     'En [[score.colors]] puedes dar a cada lado su propio color, como claro y oscuro en baloncesto. También se ven en la pantalla grande y puedes cambiarlos durante el partido.',
+  'score.timer': 'Cuenta atrás',
+  'score.timerPaused': 'En pausa',
+  'score.timerStart': 'Iniciar el tiempo',
+  'score.timerPause': 'Pausar el tiempo',
+  'score.timerAdjust': 'Ajustar el tiempo',
+  'score.timerReset': 'Reiniciar el tiempo',
+  'score.timerHint':
+    'Cuando se acabe el tiempo, termina el juego y lo gana quien vaya por delante. Para jugar solo por tiempo, pon muy altos los puntos para ganar.',
+  'score.minutesPeriod': 'Minutos por periodo',
+  'score.minutesGame': 'Minutos por juego',
+  'score.minutesOvertime': 'Minutos de prórroga',
+  'score.endGame': 'Terminar el juego',
+  'guide.scoringTimer':
+    'Activa [[score.timer]] para jugar por tiempo. Puedes pausarla y corregir el tiempo, también se ve en la pantalla grande, y tu dispositivo emite una bocina al llegar a cero. Después elige tú [[score.endPeriod]] o [[score.endGame]]. El tenis no tiene cuenta atrás.',
   'score.foul': 'Falta',
   'screen.open': 'Pantalla grande',
   'screen.full': 'Pantalla completa',

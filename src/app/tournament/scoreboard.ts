@@ -5,6 +5,7 @@ import {scoreboard, teamColors} from '../../../shared/scoring';
 import type {Game, Live, Match, Side, Stage} from '../../../shared/types';
 import type {Key} from '../i18n/en';
 import {I18n} from '../i18n/i18n';
+import {clockText, countdown} from './countdown';
 import {TournamentStore} from './store';
 
 const SIDES: Side[] = ['left', 'right'];
@@ -45,6 +46,47 @@ const wins = (games: Game[], side: Side) =>
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .timed {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+    }
+    /* The timer takes some of the height. */
+    .timed + .halves {
+      --tallest: 50cqh;
+    }
+    /* The other text can't get much smaller on a board this short. */
+    @container (max-height: 15rem) {
+      .halves,
+      .timed + .halves {
+        --tallest: 38cqh;
+      }
+    }
+    .timed > :last-child {
+      text-align: right;
+    }
+    .clock {
+      display: flex;
+      align-items: center;
+      gap: 0.25em;
+      padding: 0.04em 0.2em;
+      font-size: clamp(1.1rem, min(8cqw, 12cqh), 9rem);
+      font-variant-numeric: tabular-nums;
+    }
+    /* Two bars while it is paused. */
+    .clock.paused::before {
+      content: '';
+      width: 0.32em;
+      height: 0.42em;
+      border-inline: 0.11em solid currentColor;
+    }
+    .clock.closing {
+      color: var(--color-ball);
+    }
+    .clock.up {
+      background: var(--color-ball);
+      color: var(--color-ink);
     }
     .halves {
       display: grid;
@@ -110,7 +152,7 @@ const wins = (games: Game[], side: Side) =>
       background: var(--team-mark);
     }
     .points {
-      font-size: min(calc(88cqw / var(--digits)), 58cqh);
+      font-size: min(calc(88cqw / var(--digits)), var(--tallest, 58cqh));
       font-variant-numeric: tabular-nums;
       line-height: 0.85;
       animation: land 0.28s ease-out;
@@ -146,8 +188,20 @@ const wins = (games: Game[], side: Side) =>
   `,
   template: `
     <div class="court" [style.--digits]="digits()">
-      <div class="strip pb-1">
+      <div class="strip pb-1" [class.timed]="seconds() !== null">
         <span>{{ where() }}</span>
+        @if (seconds(); as s) {
+          <span
+            class="clock"
+            role="timer"
+            [class.paused]="!live().clock?.since"
+            [class.closing]="s <= 10"
+            [title]="t(live().clock?.since ? 'score.timer' : 'score.timerPaused')"
+            >{{ clockText(s) }}</span
+          >
+        } @else if (seconds() === 0) {
+          <span class="clock up" role="timer" [title]="t('score.timer')">0:00</span>
+        }
         <span role="status">{{ headline() }}</span>
       </div>
       <div class="halves">
@@ -229,6 +283,9 @@ export class ScoreboardView {
 
   protected readonly board = computed(() => scoreboard(this.live(), this.match().bestOf));
   protected readonly order = computed(() => (this.swapped() ? SIDES.toReversed() : SIDES));
+
+  protected readonly seconds = countdown(this.live);
+  protected readonly clockText = clockText;
 
   protected readonly colors = computed(() => teamColors(this.live()));
   protected readonly plain = computed(() => {

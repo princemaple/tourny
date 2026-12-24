@@ -440,6 +440,20 @@ const ui = {
   'color.purple': 'Purple',
   'guide.scoringColors':
     'Under [[score.colors]], give each side its own colour, such as light and dark in basketball. The big screen shows them too, and you can change them during the match.',
+  'score.timer': 'Countdown timer',
+  'score.timerPaused': 'Paused',
+  'score.timerStart': 'Start timer',
+  'score.timerPause': 'Pause timer',
+  'score.timerAdjust': 'Adjust time',
+  'score.timerReset': 'Reset timer',
+  'score.timerHint':
+    'When time is up, end the game and whoever leads wins it. To play by time alone, set the points to win very high.',
+  'score.minutesPeriod': 'Minutes per period',
+  'score.minutesGame': 'Minutes per game',
+  'score.minutesOvertime': 'Minutes of overtime',
+  'score.endGame': 'End game',
+  'guide.scoringTimer':
+    'Turn on [[score.timer]] to play against the clock. You can pause it and correct the time, the big screen shows it too, and your device sounds a buzzer at zero. Then choose [[score.endPeriod]] or [[score.endGame]] yourself. Tennis has no timer.',
   'score.foul': 'Foul',
   'screen.open': 'Big screen',
   'screen.full': 'Full screen',

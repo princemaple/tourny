@@ -13,19 +13,22 @@ import {RouterLink} from '@angular/router';
 
 import {
   lastColors,
+  newClock,
   newLive,
   scoreboard,
   SPORTS,
   STANDARD,
   teamColors,
+  underway,
 } from '../../../shared/scoring';
-import type {Live, Match, Side, Sport, TeamColors, Tournament} from '../../../shared/types';
+import type {Live, Match, Side, Sport, Tournament} from '../../../shared/types';
 import {Api, ApiError} from '../api';
 import {I18n} from '../i18n/i18n';
 import {ScorePad} from '../tournament/score-pad';
 import {TournamentStore} from '../tournament/store';
 import {TeamColorPicker} from '../tournament/team-colors';
 import {Dialogs} from '../ui/dialogs';
+import {ServerTime} from '../ui/server-time';
 import {Toaster} from '../ui/toasts';
 import {wakeLock} from '../ui/wake-lock';
 
@@ -131,7 +134,7 @@ const SIDES: Side[] = ['left', 'right'];
                 class="input"
                 name="periods"
                 [ngModel]="setup().periods"
-                (ngModelChange)="set({periods: $event})"
+                (ngModelChange)="set({periods: $event}); minutes.set(usualMinutes())"
               >
                 <option [ngValue]="4">{{ t('score.quarters') }}</option>
                 <option [ngValue]="2">{{ t('score.halves') }}</option>
@@ -151,6 +154,53 @@ const SIDES: Side[] = ['left', 'right'];
                 }
               </select>
             </label>
+          }
+          @if (setup().sport !== 'tennis') {
+            <label class="flex items-center gap-2">
+              <input
+                type="checkbox"
+                class="accent-court size-5"
+                name="timed"
+                [ngModel]="timed()"
+                (ngModelChange)="timed.set($event)"
+              />
+              {{ t('score.timer') }}
+            </label>
+            @if (timed()) {
+              <div class="grid grid-cols-2 gap-3">
+                <label class="field">
+                  {{ t(byPoints() ? 'score.minutesGame' : 'score.minutesPeriod') }}
+                  <input
+                    class="input"
+                    type="number"
+                    name="minutes"
+                    required
+                    min="1"
+                    max="99"
+                    [ngModel]="minutes()"
+                    (ngModelChange)="minutes.set($event)"
+                  />
+                </label>
+                @if (!byPoints()) {
+                  <label class="field">
+                    {{ t('score.minutesOvertime') }}
+                    <input
+                      class="input"
+                      type="number"
+                      name="overtime"
+                      required
+                      min="1"
+                      max="99"
+                      [ngModel]="overtime()"
+                      (ngModelChange)="overtime.set($event)"
+                    />
+                  </label>
+                }
+              </div>
+              @if (byPoints()) {
+                <p class="text-soft -mt-2 text-sm">{{ t('score.timerHint') }}</p>
+              }
+            }
           }
           <div role="group" [attr.aria-label]="t('score.colors')">
             <p class="mb-2 font-medium" aria-hidden="true">{{ t('score.colors') }}</p>
@@ -172,13 +222,7 @@ const SIDES: Side[] = ['left', 'right'];
         <h1 class="sr-only">
           {{ t('match.versus', {left: names().left, right: names().right}) }}
         </h1>
-        <tn-score-pad
-          [match]="m"
-          [stage]="stage()!"
-          [live]="live()"
-          (log)="change($event)"
-          (recolor)="recolor($event)"
-        >
+        <tn-score-pad [match]="m" [stage]="stage()!" [live]="live()" (edit)="edit($event)">
           <span class="flex-1"></span>
           <span role="status" class="text-sm" [class]="failing() ? 'text-fault' : 'text-soft'">
             {{ t(failing() ? 'score.unsaved' : 'score.saved') }}
@@ -249,6 +293,11 @@ export class Scoring {
   protected readonly setup = signal(newLive('badminton'));
   protected readonly byPoints = computed(() => !!STANDARD[this.setup().sport]);
   protected readonly colors = computed(() => teamColors(this.setup()));
+  protected readonly timed = signal(false);
+  protected readonly minutes = signal(10);
+  protected readonly overtime = signal(5);
+  protected readonly usualMinutes = () =>
+    this.setup().sport === 'basketball' && this.setup().periods === 2 ? 20 : 10;
   protected readonly started = signal(false);
   /** What is on the board. It runs ahead of what the server has. */
   protected readonly live = signal(newLive('badminton'));
@@ -260,6 +309,8 @@ export class Scoring {
   #sending = false;
 
   constructor() {
+    // Well before a timer is started.
+    inject(ServerTime).sync();
     effect(() => {
       const id = this.id();
       this.matchId();
@@ -279,7 +330,7 @@ export class Scoring {
     await this.store.load(id);
     const m = this.match();
     if (!m) return;
-    if (m.live?.log) {
+    if (m.live && underway(m.live)) {
       this.live.set(m.live);
       this.#saved = m.live;
       this.started.set(true);
@@ -291,11 +342,20 @@ export class Scoring {
     const rules = known ?? this.setup();
     const colors = m.live?.colors ?? lastColors(this.store.matches(), m, rules.sport);
     this.setup.set({...rules, colors, first: 'left', log: ''});
+    this.#timeLike(rules);
+  }
+
+  /** Fills in the timer as in this match. */
+  #timeLike({clock}: Live) {
+    this.timed.set(!!clock);
+    this.minutes.set(clock ? clock.length / 60 : this.usualMinutes());
+    this.overtime.set(clock ? clock.overtime / 60 : 5);
   }
 
   protected pick(sport: Sport) {
     const colors = lastColors(this.store.matches(), this.match()!, sport);
     this.setup.set({...newLive(sport), colors, first: this.setup().first});
+    this.minutes.set(this.usualMinutes());
   }
 
   protected set(change: Partial<Live>) {
@@ -303,15 +363,21 @@ export class Scoring {
   }
 
   protected start() {
-    const {max, ...rest} = this.setup();
-    this.live.set({...rest, max: max || null, log: ''});
+    const {max, clock: _, ...rest} = this.setup();
+    const timed = this.timed() && rest.sport !== 'tennis';
+    this.live.set({
+      ...rest,
+      max: max || null,
+      log: '',
+      ...(timed && {clock: newClock(this.minutes() * 60, this.overtime() * 60)}),
+    });
     this.started.set(true);
     this.#stayAwake();
   }
 
   protected async again() {
     const sure =
-      !this.live().log ||
+      !underway(this.live()) ||
       (await this.#dialogs.confirm({
         title: this.t('score.againTitle'),
         text: this.t('score.againText'),
@@ -319,18 +385,16 @@ export class Scoring {
         danger: true,
       }));
     if (!sure) return;
-    this.setup.set({...this.live(), log: ''});
-    if (this.live().log) this.change('');
+    const {clock} = this.live();
+    const fresh = {log: '', ...(clock && {clock: newClock(clock.length, clock.overtime)})};
+    this.setup.set({...this.live(), ...fresh});
+    this.#timeLike(this.live());
+    if (underway(this.live())) this.edit(fresh);
     this.started.set(false);
   }
 
-  protected change(log: string) {
-    this.live.update(l => ({...l, log}));
-    void this.#send();
-  }
-
-  protected recolor(colors: TeamColors) {
-    this.live.update(l => ({...l, colors}));
+  protected edit(change: Partial<Live>) {
+    this.live.update(l => ({...l, ...change}));
     void this.#send();
   }
 

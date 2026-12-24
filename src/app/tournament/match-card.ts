@@ -1,7 +1,7 @@
 import {Component, computed, inject, input} from '@angular/core';
 
 import {indexMatches, matchState} from '../../../shared/results';
-import {scoreboard} from '../../../shared/scoring';
+import {scoreboard, underway} from '../../../shared/scoring';
 import type {Match, Side, Stage} from '../../../shared/types';
 import {timeRange} from '../format';
 import {I18n} from '../i18n/i18n';
@@ -83,7 +83,7 @@ export class MatchCard {
   /** The game being played right now, when the match is scored point by point. */
   readonly #playing = computed(() => {
     const {live, bestOf} = this.match();
-    const board = live?.log ? scoreboard(live, bestOf) : null;
+    const board = live && underway(live) ? scoreboard(live, bestOf) : null;
     return board && !board.done ? board : null;
   });
 

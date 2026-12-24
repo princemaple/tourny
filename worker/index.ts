@@ -7,6 +7,8 @@ import {tournaments} from './tournaments.ts';
 
 const app = new Hono<App>()
   .basePath('/api')
+  // For timers; see ServerTime in the app.
+  .get('/time', c => c.json({now: Date.now()}, 200, {'cache-control': 'no-store'}))
   .use(session)
   .route('/auth', auth)
   .route('/tournaments', tournaments)

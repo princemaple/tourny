@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {lastColors, scoreboard} from './scoring.ts';
+import {lastColors, newClock, scoreboard, timeLeft, underway, withLog} from './scoring.ts';
 import type {Live, Match, TeamColors} from './types.ts';
 
 const base: Live = {
@@ -207,5 +207,52 @@ describe('team colours', () => {
     // Both would be dark.
     expect(lastColors(played, match('b', 'c'), 'basketball')).toEqual(usual);
     expect(lastColors(played, match(null, null), 'basketball')).toEqual(usual);
+  });
+});
+
+describe('timer', () => {
+  const clock = newClock(600, 300);
+  const running = {...clock, since: 1000};
+
+  it('counts down while running, and never outside its range', () => {
+    expect(timeLeft(clock, 99_000)).toBe(600_000);
+    expect(timeLeft(running, 31_000)).toBe(570_000);
+    expect(timeLeft(running, 9_000_000)).toBe(0);
+    // A viewer whose clock is behind.
+    expect(timeLeft(running, 0)).toBe(600_000);
+  });
+
+  it('counts as begun once the timer was used', () => {
+    expect(underway(base)).toBe(false);
+    expect(underway({...base, clock})).toBe(false);
+    expect(underway({...base, clock: running})).toBe(true);
+    expect(underway({...base, clock: {...clock, left: 5000}})).toBe(true);
+    expect(underway({...base, log: '1'})).toBe(true);
+  });
+
+  it('is set again for each period, and put back by undo', () => {
+    const match: Live = {...base, sport: 'basketball', log: '25', clock: running};
+    expect(withLog(match, '251', 1, 61_000).clock).toEqual(running);
+    const second = withLog(match, '25.', 1, 591_000);
+    expect(second.clock).toEqual({...clock, before: 10_000});
+    expect(withLog(second, '25', 1, 700_000).clock).toEqual({...clock, left: 10_000});
+    const extra = withLog({...match, log: '25...'}, '25....', 1, 601_000);
+    expect(extra.clock).toMatchObject({left: 300_000, since: null});
+  });
+
+  it('stops when the match is decided', () => {
+    const match: Live = {...base, sport: 'basketball', log: '3...', clock: running};
+    const over = withLog(match, '3....', 1, 591_000);
+    expect(over.clock).toEqual({...clock, left: 10_000});
+    expect(withLog(over, '3...', 1, 700_000).clock).toEqual({...clock, left: 10_000});
+  });
+
+  it('lets a game end early for whoever leads', () => {
+    expect(board({log: '114.'}).games).toEqual([{left: 2, right: 1}]);
+    expect(board({log: '14.'}).games).toEqual([]);
+    expect(board({log: '114.4.'})).toMatchObject({done: false, points: {left: '0', right: '0'}});
+    expect(board({sport: 'tennis', log: '1.'})).toMatchObject({games: [], points: {left: '15'}});
+    const next = withLog({...base, log: '1', clock: running}, '1.', 3, 601_000);
+    expect(next.clock).toEqual({...clock, before: 0});
   });
 });

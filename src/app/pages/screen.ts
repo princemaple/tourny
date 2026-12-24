@@ -11,7 +11,7 @@ import {
 import {RouterLink} from '@angular/router';
 
 import {hasResult} from '../../../shared/results';
-import {scoreboard} from '../../../shared/scoring';
+import {scoreboard, underway} from '../../../shared/scoring';
 import type {Live, Match, Stage} from '../../../shared/types';
 import {timeRange} from '../format';
 import {I18n} from '../i18n/i18n';
@@ -131,7 +131,7 @@ export class Screen {
     (this.store.tournament()?.stages ?? []).flatMap(stage =>
       stage.matches.flatMap(match => {
         const {live} = match;
-        if (!live?.log) return [];
+        if (!live || !underway(live)) return [];
         return [{match, stage, live, done: scoreboard(live, match.bestOf).done}];
       }),
     ),

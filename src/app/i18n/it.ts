@@ -486,6 +486,20 @@ export const it: Messages = {
   'color.purple': 'Viola',
   'guide.scoringColors':
     'In [[score.colors]] puoi dare a ogni lato il suo colore, ad esempio chiaro e scuro nel basket. Compaiono anche sullo schermo grande e puoi cambiarli durante la partita.',
+  'score.timer': 'Conto alla rovescia',
+  'score.timerPaused': 'In pausa',
+  'score.timerStart': 'Avvia il tempo',
+  'score.timerPause': 'Ferma il tempo',
+  'score.timerAdjust': 'Regola il tempo',
+  'score.timerReset': 'Reimposta il tempo',
+  'score.timerHint':
+    'Quando il tempo scade, termina il set: lo vince chi è in vantaggio. Per giocare solo a tempo, imposta molto alti i punti per vincere.',
+  'score.minutesPeriod': 'Minuti per periodo',
+  'score.minutesGame': 'Minuti per set',
+  'score.minutesOvertime': 'Minuti di supplementare',
+  'score.endGame': 'Termina il set',
+  'guide.scoringTimer':
+    'Attiva [[score.timer]] per giocare a tempo. Puoi fermarlo e correggere il tempo, si vede anche sullo schermo grande, e a zero il tuo dispositivo suona. Poi scegli tu [[score.endPeriod]] o [[score.endGame]]. Il tennis non ha il conto alla rovescia.',
   'score.foul': 'Fallo',
   'screen.open': 'Schermo grande',
   'screen.full': 'Schermo intero',
