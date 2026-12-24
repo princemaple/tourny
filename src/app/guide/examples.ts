@@ -2,7 +2,7 @@ import {generateMatches} from '../../../shared/generate';
 import {outcome} from '../../../shared/results';
 import {schedule} from '../../../shared/schedule';
 import {dealIntoGroups, placesThrough, settle} from '../../../shared/standings';
-import type {Match, SlotRule, Stage, StageType, Tournament} from '../../../shared/types';
+import type {Match, SlotRule, Sport, Stage, StageType, Tournament} from '../../../shared/types';
 
 type StagePlan = {
   name: string;
@@ -182,3 +182,41 @@ export function fullExample(names: SampleNames): Tournament[] {
   for (let i = 0; i < 3; i++) steps.push(play(steps[i], i));
   return steps;
 }
+
+/** One match with a court, to try the scoreboard on. */
+export function scoringExample(names: SampleNames, bestOf: number): Tournament {
+  const t = draw(
+    'Scoring',
+    2,
+    [{name: names.cup, type: 'elimination', bestOf, winnerCount: 1, groups: 1}],
+    [names.court(1)],
+  );
+  const [stage] = t.stages;
+  const matches = stage.matches.map(m => ({...m, venueId: t.venues[0].id}));
+  return {...t, stages: [{...stage, matches}]};
+}
+
+const G = '1111';
+const H = '4444';
+
+/** Taps that lead to an exciting moment near the end of the match. */
+export const NEAR_THE_END: Record<Sport, string> = {
+  // A game up, 14–13.
+  badminton: '1'.repeat(15) + '14'.repeat(13) + '1',
+  // A game up, 10–9.
+  table_tennis: '1'.repeat(11) + '14'.repeat(9) + '1',
+  // A set up, 5–4, at deuce.
+  tennis: (G + H).repeat(4) + G + G + (G + H).repeat(4) + G + '141414',
+  // The last quarter, 62–60.
+  basketball:
+    '25'.repeat(10) +
+    '.' +
+    '25'.repeat(10) +
+    '.' +
+    '36'.repeat(5) +
+    '.' +
+    '25'.repeat(2) +
+    '14ffg2',
+  // A game up, 20–19.
+  other: '1'.repeat(21) + '14'.repeat(19) + '1',
+};

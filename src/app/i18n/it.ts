@@ -482,6 +482,8 @@ export const it: Messages = {
   'screen.idle': 'In questo momento non si sta segnando nessuna partita.',
   'guide.scoring4':
     'Puoi sempre inserire un risultato direttamente e mescolare i due modi in un torneo.',
+  'guide.scoringTry':
+    '**Prova:** tocca un lato a ogni punto oppure, nella pallacanestro, usa i pulsanti. Ogni partita inizia verso la fine e non viene salvato nulla.',
   'guide.scoring5':
     "[[screen.open]] mostra tutte le partite che si stanno segnando, per una TV o un proiettore in palestra. I punti compaiono all'istante, come per chiunque segua un torneo condiviso. Su quello schermo devi accedere con il tuo account, oppure il torneo dev'essere condiviso.",
   'error.maxBelowTarget': 'Il massimo non può essere inferiore ai punti per vincere.',

@@ -485,6 +485,8 @@ export const es: Messages = {
   'screen.idle': 'Ahora no se está anotando ningún partido.',
   'guide.scoring4':
     'También puedes anotar el resultado directamente y mezclar ambas formas en un torneo.',
+  'guide.scoringTry':
+    '**Pruébalo:** toca un lado con cada punto o, en baloncesto, usa los botones. Cada partido empieza cerca del final y no se guarda nada.',
   'guide.scoring5':
     '[[screen.open]] muestra todos los partidos que se están anotando, para un televisor o proyector en la sala. Los puntos aparecen ahí al instante, igual que para quienes siguen un torneo compartido. Hace falta iniciar sesión en esa pantalla con tu cuenta o compartir el torneo.',
   'error.maxBelowTarget': 'El máximo no puede ser menor que los puntos para ganar.',

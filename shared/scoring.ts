@@ -9,6 +9,17 @@ export const STANDARD: Partial<Record<Sport, Pick<Live, 'to' | 'max'>>> = {
   other: {to: 21, max: null},
 };
 
+/** An empty board with the usual rules of the sport. */
+export const newLive = (sport: Sport): Live => ({
+  sport,
+  first: 'left',
+  ...(STANDARD[sport] ?? {to: 1, max: null}),
+  noAd: false,
+  superTiebreak: false,
+  periods: 4,
+  log: '',
+});
+
 /**
  * One character per tap, so that undoing is removing the last one:
  * 1 2 3 are points for the left side and 4 5 6 the same for the right, f and g are fouls by the

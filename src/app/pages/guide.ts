@@ -9,13 +9,14 @@ import {
   SampleNames,
   upperLowerExample,
 } from '../guide/examples';
+import {TryScoring} from '../guide/try-scoring';
 import type {Key} from '../i18n/en';
 import {I18n} from '../i18n/i18n';
 import {Rich} from '../i18n/rich';
 
 @Component({
   selector: 'tn-guide',
-  imports: [RouterLink, Example, Rich],
+  imports: [RouterLink, Example, Rich, TryScoring],
   styles: `
     section {
       display: flex;
@@ -225,6 +226,8 @@ import {Rich} from '../i18n/rich';
         <p><tn-rich key="guide.scoring3" /></p>
         <p><tn-rich key="guide.scoring4" /></p>
         <p><tn-rich key="guide.scoring5" /></p>
+        <p><tn-rich key="guide.scoringTry" /></p>
+        <tn-try-scoring [names]="names()" />
       </section>
 
       <section id="careful">

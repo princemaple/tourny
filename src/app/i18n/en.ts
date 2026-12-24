@@ -435,6 +435,8 @@ const ui = {
   'screen.next': 'Up next',
   'screen.idle': 'No match is being scored right now.',
   'guide.scoring4': 'You can still type in results directly, and mix both in one tournament.',
+  'guide.scoringTry':
+    '**Try it:** tap a side for each point, or use the buttons in basketball. Each match starts close to the end, and nothing is saved.',
   'guide.scoring5':
     '[[screen.open]] shows every match being scored, for a TV or projector in the hall. Points appear there the moment they are scored, and so they do for everyone following a shared tournament. The screen has to be signed in as you, or the tournament has to be shared.',
 

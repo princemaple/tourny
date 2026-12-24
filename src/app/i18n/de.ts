@@ -492,6 +492,8 @@ export const de: Messages = {
   'screen.idle': 'Gerade wird kein Spiel gezählt.',
   'guide.scoring4':
     'Ergebnisse kannst du weiterhin direkt eintragen und beides in einem Turnier mischen.',
+  'guide.scoringTry':
+    '**Probier es aus:** Tippe bei jedem Punkt auf eine Seite, beim Basketball auf die Tasten. Jedes Spiel beginnt kurz vor dem Ende, und nichts wird gespeichert.',
   'guide.scoring5':
     '[[screen.open]] zeigt alle Spiele, die gerade gezählt werden, etwa auf einem Fernseher oder Beamer in der Halle. Punkte erscheinen dort sofort, ebenso bei allen, die ein geteiltes Turnier verfolgen. Dafür musst du dort angemeldet sein, oder das Turnier ist geteilt.',
   'error.maxBelowTarget': 'Die Höchstpunktzahl darf nicht unter den Punkten zum Sieg liegen.',

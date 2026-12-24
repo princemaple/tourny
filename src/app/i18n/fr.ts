@@ -492,6 +492,8 @@ export const fr: Messages = {
   'screen.idle': "Aucun match n'est compté en ce moment.",
   'guide.scoring4':
     'Vous pouvez toujours saisir un résultat directement, et mélanger les deux dans un tournoi.',
+  'guide.scoringTry':
+    "**Essayez :** touchez un côté à chaque point ou, au basket, utilisez les boutons. Chaque match commence près de la fin, et rien n'est enregistré.",
   'guide.scoring5':
     '[[screen.open]] montre tous les matchs en cours de comptage, pour une télé ou un projecteur dans la salle. Les points y apparaissent aussitôt, comme chez toutes les personnes qui suivent un tournoi partagé. Il faut y être connecté avec votre compte, ou partager le tournoi.',
   'error.maxBelowTarget': 'Le maximum ne peut pas être inférieur aux points pour gagner.',

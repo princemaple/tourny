@@ -11,11 +11,11 @@ import {
 import {FormsModule} from '@angular/forms';
 import {RouterLink} from '@angular/router';
 
-import {scoreboard, SPORTS, STANDARD} from '../../../shared/scoring';
+import {newLive, scoreboard, SPORTS, STANDARD} from '../../../shared/scoring';
 import type {Live, Match, Side, Sport, Tournament} from '../../../shared/types';
 import {Api, ApiError} from '../api';
 import {I18n} from '../i18n/i18n';
-import {ScoreboardView} from '../tournament/scoreboard';
+import {ScorePad} from '../tournament/score-pad';
 import {TournamentStore} from '../tournament/store';
 import {Dialogs} from '../ui/dialogs';
 import {Toaster} from '../ui/toasts';
@@ -24,20 +24,10 @@ import {wakeLock} from '../ui/wake-lock';
 const RETRY_MS = 3000;
 const SIDES: Side[] = ['left', 'right'];
 
-const newLive = (sport: Sport): Live => ({
-  sport,
-  first: 'left',
-  ...(STANDARD[sport] ?? {to: 1, max: null}),
-  noAd: false,
-  superTiebreak: false,
-  periods: 4,
-  log: '',
-});
-
 /** A scoreboard to tap at the side of the court. Every tap is saved, and can be taken back. */
 @Component({
   selector: 'tn-scoring',
-  imports: [FormsModule, RouterLink, ScoreboardView],
+  imports: [FormsModule, RouterLink, ScorePad],
   providers: [TournamentStore],
   template: `
     @if (problem(); as text) {
@@ -166,85 +156,29 @@ const newLive = (sport: Sport): Live => ({
         <h1 class="sr-only">
           {{ t('match.versus', {left: names().left, right: names().right}) }}
         </h1>
-        <div class="flex flex-col gap-3 select-none">
-          <tn-scoreboard
-            class="-mx-4 h-[62dvh] sm:mx-0"
-            [match]="m"
-            [stage]="stage()!"
-            [live]="live()"
-            [swapped]="swapped()"
-            [tappable]="byRally()"
-            (point)="tap($event === 'left' ? '1' : '4')"
-          />
-          @if (!byRally()) {
-            <div class="grid grid-cols-2 gap-4">
-              @for (side of order(); track side) {
-                <div class="grid grid-cols-3 gap-2">
-                  @for (n of [1, 2, 3]; track n) {
-                    <button
-                      type="button"
-                      class="btn btn-main font-sign min-h-16 touch-manipulation px-1 text-2xl font-semibold"
-                      [disabled]="b.done"
-                      [attr.aria-label]="t('score.addFor', {n, name: names()[side]})"
-                      (click)="tap(side === 'left' ? '' + n : '' + (n + 3))"
-                    >
-                      +{{ n }}
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    class="btn col-span-3 min-h-12 touch-manipulation"
-                    [disabled]="b.done"
-                    [attr.aria-label]="t('score.foulBy', {name: names()[side]})"
-                    (click)="tap(side === 'left' ? 'f' : 'g')"
-                  >
-                    {{ t('score.foul') }}
-                  </button>
-                </div>
-              }
-            </div>
-          }
-
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" class="btn min-h-12" [disabled]="!live().log" (click)="undo()">
-              {{ t('score.undo') }}
-            </button>
-            @if (live().sport === 'basketball' && !b.done) {
-              <button type="button" class="btn btn-main min-h-12" (click)="tap('.')">
-                {{ t('score.endPeriod') }}
-              </button>
-            }
-            <button
-              type="button"
-              class="btn min-h-12"
-              [class]="b.changeEnds && !ended() ? 'bg-ball' : ''"
-              (click)="swap()"
-            >
-              {{ t(b.changeEnds && !ended() ? 'score.changeEnds' : 'score.swap') }}
-            </button>
-            <span class="flex-1"></span>
-            <span role="status" class="text-sm" [class]="failing() ? 'text-fault' : 'text-soft'">
-              {{ t(failing() ? 'score.unsaved' : 'score.saved') }}
-            </span>
-            <a
-              class="btn min-h-12"
-              target="_blank"
-              [routerLink]="['/tournaments', id(), 'screen']"
-              [queryParams]="{match: m.id}"
-              >{{ t('screen.open') }}</a
-            >
-            <button type="button" class="btn min-h-12" (click)="again()">
-              {{ t('score.again') }}
-            </button>
-            <a
-              class="btn min-h-12"
-              [class.btn-main]="b.done"
-              [routerLink]="['/tournaments', id()]"
-              [queryParams]="{tab: stage()!.id}"
-              >{{ t('score.back') }}</a
-            >
-          </div>
-        </div>
+        <tn-score-pad [match]="m" [stage]="stage()!" [live]="live()" (log)="change($event)">
+          <span class="flex-1"></span>
+          <span role="status" class="text-sm" [class]="failing() ? 'text-fault' : 'text-soft'">
+            {{ t(failing() ? 'score.unsaved' : 'score.saved') }}
+          </span>
+          <a
+            class="btn min-h-12"
+            target="_blank"
+            [routerLink]="['/tournaments', id(), 'screen']"
+            [queryParams]="{match: m.id}"
+            >{{ t('screen.open') }}</a
+          >
+          <button type="button" class="btn min-h-12" (click)="again()">
+            {{ t('score.again') }}
+          </button>
+          <a
+            class="btn min-h-12"
+            [class.btn-main]="b.done"
+            [routerLink]="['/tournaments', id()]"
+            [queryParams]="{tab: stage()!.id}"
+            >{{ t('score.back') }}</a
+          >
+        </tn-score-pad>
       }
     } @else {
       <p role="status">{{ t('loading') }}</p>
@@ -295,14 +229,7 @@ export class Scoring {
   protected readonly started = signal(false);
   /** What is on the board. It runs ahead of what the server has. */
   protected readonly live = signal(newLive('badminton'));
-  protected readonly byRally = computed(() => this.live().sport !== 'basketball');
   protected readonly board = computed(() => scoreboard(this.live(), this.match()!.bestOf));
-
-  protected readonly swapped = signal(false);
-  protected readonly order = computed(() => (this.swapped() ? SIDES.toReversed() : SIDES));
-  /** How many taps there were when the sides were last swapped, to stop reminding. */
-  readonly #swappedAt = signal(-1);
-  protected readonly ended = computed(() => this.#swappedAt() === this.live().log.length);
 
   protected readonly failing = signal(false);
   readonly #stayAwake = wakeLock();
@@ -356,19 +283,6 @@ export class Scoring {
     this.#stayAwake();
   }
 
-  protected tap(code: string) {
-    this.#change(this.live().log + code);
-  }
-
-  protected undo() {
-    this.#change(this.live().log.slice(0, -1));
-  }
-
-  protected swap() {
-    this.swapped.update(v => !v);
-    this.#swappedAt.set(this.live().log.length);
-  }
-
   protected async again() {
     const sure =
       !this.live().log ||
@@ -380,11 +294,11 @@ export class Scoring {
       }));
     if (!sure) return;
     this.setup.set({...this.live(), log: ''});
-    if (this.live().log) this.#change('');
+    if (this.live().log) this.change('');
     this.started.set(false);
   }
 
-  #change(log: string) {
+  protected change(log: string) {
     this.live.update(l => ({...l, log}));
     void this.#send();
   }
